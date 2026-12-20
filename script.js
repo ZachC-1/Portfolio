@@ -54,7 +54,7 @@ const DEFAULT_CONFIG = {
       desc: "Health and Social Care Level college course, starter course leading into doing the T Level in Health and Medicine",
       metric: "Placement completed in a Dementia Care Home, allowing me to better understand the needs for those living with dementia to partake in events.",
       year: "2026",
-      url: "https://www.suffolk.ac.uk/courses/detail/health-and-social-care-3/"
+      url: "https://www.suffolk.ac.uk/courses/detail/health-and-social-care-3/",
     }
   ],
   archivedProjects: [],
