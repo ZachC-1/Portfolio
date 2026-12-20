@@ -50,11 +50,11 @@ const DEFAULT_CONFIG = {
   archiveTotalCount: 0,
   featuredProjects: [
     {
-      title: "Btech Health and Social Care Level 2",
+      title: "Btec Health and Social Care Level 2",
       desc: "Health and Social Care Level college course, starter course leading into doing the T Level in Health and Medicine",
       metric: "Placement completed in a Dementia Care Home, allowing me to better understand the needs for those living with dementia to partake in events.",
       year: "2026",
-      url: "https://example.com"
+      url: "https://www.suffolk.ac.uk/courses/detail/health-and-social-care-3/"
     }
   ],
   archivedProjects: [],
