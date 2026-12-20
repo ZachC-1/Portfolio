@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zach Chapman — Portfolio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to content</a>
+
+  <!-- TOP MARQUEE TICKER -->
+  <div class="marquee-bar" id="marquee-bar" aria-hidden="true">
+    <div class="marquee-track" id="marquee-track"></div>
+  </div>
+
+  <!-- FLOATING INTERACTIVE STICKER -->
+  <div class="sticker-widget" id="sticker-widget">
+    <div class="sticker-speech" id="sticker-speech"></div>
+    <div class="sticker-zzz" id="sticker-zzz"><span>z</span><span>z</span><span>z</span></div>
+    <button class="sticker-avatar" id="sticker-btn" aria-label="Poke sleeping avatar">
+      <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M22 46C22 26 34 15 50 15C66 15 78 26 78 46H22Z" fill="#18181B" />
+        <rect x="19" y="42" width="62" height="11" rx="5.5" fill="#27272A" stroke="#18181B" stroke-width="2" />
+        <circle cx="50" cy="13" r="6" fill="#22C55E" />
+        <path d="M26 51C26 68 35 82 50 82C65 82 74 68 74 51H26Z" fill="#ffcba5" />
+        <g id="face-sleeping">
+          <path d="M35 61C37 64 42 64 44 61" stroke="#18181B" stroke-width="2.5" stroke-linecap="round" />
+          <path d="M56 61C58 64 63 64 65 61" stroke="#18181B" stroke-width="2.5" stroke-linecap="round" />
+          <circle cx="50" cy="71" r="2.5" fill="#18181B" />
+        </g>
+        <g id="face-awake" style="display:none;">
+          <circle cx="39.5" cy="60" r="3" fill="#18181B" />
+          <circle cx="60.5" cy="60" r="3" fill="#18181B" />
+          <path d="M43 69C45 73 55 73 57 69" stroke="#18181B" stroke-width="2.5" stroke-linecap="round" />
+        </g>
+      </svg>
+    </button>
+    <span class="sticker-label" id="sticker-label">poke me</span>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <main id="main-content" class="container">
+    <!-- HERO -->
+    <header class="hero">
+      <div class="hero-top-row">
+        <div>
+          <h1 class="hero-name" id="hero-name">Zach Chapman</h1>
+          <div class="hero-role" id="hero-role">Student at Suffolk New College</div>
+        </div>
+        <div class="boring-hint">
+          <span class="boring-note">too much going on? ↑</span>
+          <button class="pill-btn" id="boring-toggle-btn">
+            <span id="boring-btn-text">Boring mode</span>
+          </button>
+        </div>
+      </div>
+
+      <p class="hero-bio" id="hero-bio"></p>
+
+      <div class="status-bar">
+        <span class="status-item"><span class="live-dot"></span><span id="city-display">Ipswich, UK</span> <span id="live-clock">--:--</span></span>
+        <span>·</span>
+        <button class="status-link" id="lights-toggle-btn">lights on</button>
+        <span>·</span>
+        <a href="#say-hi" class="status-link">say hi ↓</a>
+      </div>
+
+      <!-- CONTRIBUTION GRAPH -->
+      <div class="contrib-wrapper">
+        <div class="contrib-grid" id="contrib-grid" aria-label="GitHub activity contribution graph"></div>
+        <div class="contrib-legend">
+          <span id="contrib-summary">loading @ZachC-1 contributions...</span>
+          <div class="legend-scale">
+            <span>less</span>
+            <span class="contrib-cell" data-level="0"></span>
+            <span class="contrib-cell" data-level="1"></span>
+            <span class="contrib-cell" data-level="2"></span>
+            <span class="contrib-cell" data-level="3"></span>
+            <span class="contrib-cell" data-level="4"></span>
+            <span>more</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CTA BAR -->
+      <div class="cta-bar">
+        <span class="cta-text" id="cta-headline">Building something? Let's talk.</span>
+        <div class="cta-buttons">
+          <a href="#say-hi" class="btn-solid" id="cta-primary-btn">Book an intro call</a>
+          <a href="mailto:zack_c1@icloud.com" class="btn-outline" id="cta-email-btn">Send an email</a>
+        </div>
+      </div>
+    </header>
+
+    <!-- THINGS I'VE BUILT -->
+    <section id="projects">
+      <div class="section-header">
+        <h2 class="section-title">what i'm up to.</h2>
+        <button class="archive-toggle" id="archive-toggle-btn">
+          Archive<sup id="archive-count">0</sup>
+        </button>
+      </div>
+      <div class="project-list" id="featured-projects"></div>
+      <div class="archive-drawer" id="archive-drawer"></div>
+    </section>
+
+    <!-- WHERE I'VE BEEN -->
+    <section id="experience">
+      <div class="section-header">
+        <h2 class="section-title">where i've been.</h2>
+      </div>
+      <ol class="timeline-list" id="timeline-list"></ol>
+      <p class="fun-fact" id="fun-fact"></p>
+    </section>
+
+    <!-- KIND WORDS -->
+    <section id="testimonials">
+      <div class="section-header">
+        <h2 class="section-title">kind words.</h2>
+      </div>
+      <div class="testimonials-list" id="testimonials-list"></div>
+    </section>
+
+    <!-- SCRAPBOOK -->
+    <section id="scrapbook">
+      <div class="section-header">
+        <h2 class="section-title">scrapbook.</h2>
+      </div>
+      <div class="scrapbook-grid" id="scrapbook-grid"></div>
+    </section>
+
+    <!-- SAY HI & FOOTER -->
+    <footer id="say-hi" class="footer-section">
+      <h2 class="section-title" style="margin-bottom: 14px;">say hi.</h2>
+      <p class="email-row">
+        Email is best: <a href="mailto:zack_c1@icloud.com" id="footer-email-link" class="email-link">zack_c1@icloud.com</a>
+        <button class="copy-btn" id="copy-email-btn">copy.</button>
+      </p>
+      <p class="socials-row" id="socials-row"></p>
+
+      <div>
+        <button class="wall-toggle-btn" id="wall-toggle-btn">or draw on my wall ✎</button>
+        <div class="wall-drawer" id="wall-drawer">
+          <div class="wall-toolbar">
+            <div class="swatch-group" id="swatch-group">
+              <button class="swatch active" data-color="#18181B" style="background:#18181B;" aria-label="Black ink"></button>
+              <button class="swatch" data-color="#16A34A" style="background:#16A34A;" aria-label="Green ink"></button>
+              <button class="swatch" data-color="#EF4444" style="background:#EF4444;" aria-label="Red ink"></button>
+              <button class="swatch" data-color="#2563EB" style="background:#2563EB;" aria-label="Blue ink"></button>
+              <button class="swatch" data-color="#F59E0B" style="background:#F59E0B;" aria-label="Amber ink"></button>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="wall-action-btn" id="wall-clear-btn">clear</button>
+              <button class="wall-action-btn" id="wall-save-btn">save png</button>
+            </div>
+          </div>
+          <canvas id="graffiti-canvas" width="660" height="220"></canvas>
+        </div>
+      </div>
+
+      <div class="footer-meta">
+        <span>last updated <span id="footer-last-updated">2026-09-27</span></span>
+        <span>your aura points: <strong id="aura-counter">0 (npc)</strong></span>
+        <span class="secret-hint">psst: type 67</span>
+        <button class="status-link" id="footer-poke-btn">poke me</button>
+        <span>bye</span>
+      </div>
+    </footer>
+  </main>
+
+  <!-- NOTE MODAL -->
+  <div class="modal-backdrop" id="note-modal">
+    <div class="modal-card">
+      <button class="modal-close" id="modal-close-btn">✕</button>
+      <div class="modal-quote" id="modal-quote"></div>
+      <div class="modal-author" id="modal-author"></div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast" id="toast"></div>
+
+  <!-- MAKE IT YOUR OWN FLOATING BUTTON -->
+  <button class="customizer-fab" id="open-customizer-btn">🔒 Make It Your Own</button>
+
+  <!-- PASSWORD-PROTECTED CUSTOMIZER DRAWER -->
+  <aside class="customizer-panel" id="customizer-panel" aria-label="Portfolio Customizer">
+    <div class="customizer-header">
+      <span id="customizer-title">🔒 Owner Login</span>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <button class="wall-action-btn" id="lock-customizer-btn" style="display:none;">lock</button>
+        <button class="modal-close" id="close-customizer-btn" style="position:static;">✕</button>
+      </div>
+    </div>
+
+    <!-- LOCKED PASSWORD VIEW -->
+    <form class="customizer-lock-view" id="customizer-lock-view">
+      <div class="lock-icon">🔐</div>
+      <p class="lock-desc">Enter your owner password to unlock full portfolio editing (GitHub sync, projects, socials, experience, bio, and theme).</p>
+      <div class="field-group">
+        <label for="owner-password-input">Owner Password</label>
+        <input type="password" id="owner-password-input" placeholder="Enter password..." autocomplete="current-password" required />
+      </div>
+      <p class="lock-error" id="lock-error-msg"></p>
+      <button type="submit" class="btn-solid" style="width:100%; justify-content:center; margin-top:6px;">Unlock Editor</button>
+    </form>
+
+    <!-- UNLOCKED FULL EDITOR VIEW -->
+    <div class="customizer-body" id="customizer-editor-view" style="display:none;">
+      <!-- Tabs -->
+      <div class="editor-tabs">
+        <button type="button" class="editor-tab active" data-tab="tab-profile">Profile</button>
+        <button type="button" class="editor-tab" data-tab="tab-contribs">GitHub</button>
+        <button type="button" class="editor-tab" data-tab="tab-socials">Socials</button>
+        <button type="button" class="editor-tab" data-tab="tab-projects">Projects</button>
+        <button type="button" class="editor-tab" data-tab="tab-experience">Career</button>
+        <button type="button" class="editor-tab" data-tab="tab-more">More</button>
+      </div>
+
+      <!-- TAB 1: PROFILE -->
+      <div class="tab-pane active" id="tab-profile">
+        <div class="field-group">
+          <label for="cfg-name">Full Name</label>
+          <input type="text" id="cfg-name" />
+        </div>
+        <div class="field-group">
+          <label for="cfg-role">Current Role / Headline</label>
+          <input type="text" id="cfg-role" />
+        </div>
+        <div class="field-group">
+          <label for="cfg-city">City & Timezone</label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <input type="text" id="cfg-city" placeholder="City" />
+            <input type="text" id="cfg-tz" placeholder="Europe/London" />
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="cfg-email">Contact Email</label>
+          <input type="email" id="cfg-email" />
+        </div>
+        <div class="field-group">
+          <label for="cfg-cal">Booking / Intro Call Link</label>
+          <input type="url" id="cfg-cal" placeholder="https://cal.com/you" />
+        </div>
+        <div class="field-group">
+          <label for="cfg-cta">CTA Banner Headline</label>
+          <input type="text" id="cfg-cta" />
+        </div>
+        <div class="field-group">
+          <label for="cfg-updated">Last Updated Date (YYYY-MM-DD)</label>
+          <input type="text" id="cfg-updated" />
+        </div>
+        <div class="field-group">
+          <label for="cfg-accent">Accent Color</label>
+          <input type="color" id="cfg-accent" style="height:36px; padding:2px;" />
+        </div>
+        <div class="field-group">
+          <label for="cfg-bio">Hero Bio (HTML supported)</label>
+          <textarea id="cfg-bio"></textarea>
+        </div>
+        <div class="field-group">
+          <label for="cfg-fact">Fun Fact</label>
+          <input type="text" id="cfg-fact" />
+        </div>
+      </div>
+
+      <!-- TAB 2: GITHUB & MANUAL CONTRIBUTIONS -->
+      <div class="tab-pane" id="tab-contribs">
+        <div class="field-group">
+          <label for="cfg-github-user">GitHub Username (Auto-Syncs Live)</label>
+          <input type="text" id="cfg-github-user" placeholder="e.g. ZachC-1" />
+        </div>
+        <div class="pane-header" style="margin-top:6px;">
+          <span>Manual Square Override</span>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="wall-action-btn" id="contrib-random-btn">Randomize</button>
+            <button type="button" class="wall-action-btn" id="contrib-clear-btn">Clear</button>
+          </div>
+        </div>
+        <p style="font-size:12px; color:var(--text-muted); line-height:1.4;">
+          Auto-synced with GitHub, or click any square below to manually paint levels (0 → 4).
+        </p>
+        <div class="field-group">
+          <label for="cfg-contrib-label">Custom Summary Text (optional)</label>
+          <input type="text" id="cfg-contrib-label" placeholder="Leave blank for live GitHub count" />
+        </div>
+        <div class="contrib-editor-grid" id="contrib-editor-grid"></div>
+      </div>
+
+      <!-- TAB 3: SOCIAL LINKS -->
+      <div class="tab-pane" id="tab-socials">
+        <div class="pane-header">
+          <span>Social Links</span>
+          <button type="button" class="wall-action-btn" id="add-social-btn">+ Add Link</button>
+        </div>
+        <div id="socials-editor-list" class="repeater-list"></div>
+      </div>
+
+      <!-- TAB 4: PROJECTS -->
+      <div class="tab-pane" id="tab-projects">
+        <div class="pane-header">
+          <span>Featured Projects</span>
+          <button type="button" class="wall-action-btn" id="add-project-btn">+ Add Project</button>
+        </div>
+        <div id="projects-editor-list" class="repeater-list"></div>
+
+        <div class="pane-header" style="margin-top:14px;">
+          <span>Archived Projects</span>
+          <button type="button" class="wall-action-btn" id="add-archive-btn">+ Add Archive</button>
+        </div>
+        <div class="field-group">
+          <label for="cfg-archive-count">Archive Badge Number</label>
+          <input type="number" id="cfg-archive-count" />
+        </div>
+        <div id="archive-editor-list" class="repeater-list"></div>
+      </div>
+
+      <!-- TAB 5: CAREER TIMELINE -->
+      <div class="tab-pane" id="tab-experience">
+        <div class="pane-header">
+          <span>Where I've Been</span>
+          <button type="button" class="wall-action-btn" id="add-exp-btn">+ Add Role</button>
+        </div>
+        <div id="exp-editor-list" class="repeater-list"></div>
+      </div>
+
+      <!-- TAB 6: TESTIMONIALS & SCRAPBOOK -->
+      <div class="tab-pane" id="tab-more">
+        <div class="pane-header">
+          <span>Kind Words</span>
+          <button type="button" class="wall-action-btn" id="add-testimonial-btn">+ Add Note</button>
+        </div>
+        <div id="testimonials-editor-list" class="repeater-list"></div>
+
+        <div class="pane-header" style="margin-top:14px;">
+          <span>Scrapbook Polaroids</span>
+          <button type="button" class="wall-action-btn" id="add-scrapbook-btn">+ Add Card</button>
+        </div>
+        <div id="scrapbook-editor-list" class="repeater-list"></div>
+      </div>
+
+      <!-- EXPORT & RESET FOOTER -->
+      <div class="customizer-actions">
+        <button type="button" class="btn-solid" id="publish-global-btn" style="width:100%; justify-content:center;">
+          🌐 Publish Global Changes
+        </button>
+        <button type="button" class="btn-outline" id="copy-config-btn" style="width:100%; justify-content:center;">
+          Copy Full script.js Config
+        </button>
+        <button type="button" class="btn-outline" id="reset-config-btn" style="width:100%; justify-content:center;">
+          Reset Defaults
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <script src="script.js"></script>
+</body>
+</html>
