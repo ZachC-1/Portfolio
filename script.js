@@ -37,7 +37,7 @@ const DEFAULT_CONFIG = {
   role: "Student at Suffolk New College",
   city: "Ipswich, UK",
   timezone: "Europe/London",
-  lastUpdated: "2026-09-27",
+  lastUpdated: "2026-12-20",
   accentColor: "#16A34A",
   githubUsername: "ZachC-1",
   autoSyncGithub: true,
