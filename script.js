@@ -1,15 +1,5 @@
 /**
  * ============================================================
- * 1. OWNER PASSWORD & GLOBAL CLOUD STORAGE (JSONBIN.IO)
- * ============================================================
- */
-const ADMIN_PASSWORD = "admin123";
-const JSONBIN_BIN_ID = "6b28591d26847e55ce6722a5";
-const JSONBIN_MASTER_KEY = "$2a$10$9.fvxUpJHHg1c9moh2q/oO8YqPndXEBA3mh.eToju5cWCM4ayY2Ze";
-const JSONBIN_URL = `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`;
-
-/**
- * ============================================================
  * 2. DEFAULT PORTFOLIO DATA (PRE-CONNECTED TO ZACHC-1)
  * ============================================================
  */
@@ -37,10 +27,11 @@ const DEFAULT_CONFIG = {
   githubUsername: "ZachC-1",
   autoSyncGithub: true,
   contributions: generateSeedContributions(),
+  contributionDetails: [],
   contribSummaryText: "",
   bioHTML: `I'm just a 17 year old trying to eventually make it to being a paramedic <span class="aura-badge">+1000 aura</span> I've been coding since I was 6, since I was 12 I've been learning to go into healthcare. <span class="aura-badge">Peak.</span>`,
   ctaHeadline: "Building something? Let's talk.",
-  calLink: "https://cal.com/zach-chapman",
+  calLink: "https://cal.com",
   email: "zack_c1@icloud.com",
   socials: [
     { label: "Instagram", url: "https://instagram.com/zackc1_" },
@@ -50,11 +41,11 @@ const DEFAULT_CONFIG = {
   archiveTotalCount: 0,
   featuredProjects: [
     {
-      title: "Btec Health and Social Care Level 2",
+      title: "Btech Health and Social Care Level 2",
       desc: "Health and Social Care Level college course, starter course leading into doing the T Level in Health and Medicine",
       metric: "Placement completed in a Dementia Care Home, allowing me to better understand the needs for those living with dementia to partake in events.",
       year: "2026",
-      url: "https://www.suffolk.ac.uk/courses/detail/health-and-social-care-3/",
+      url: "https://example.com"
     }
   ],
   archivedProjects: [],
@@ -80,6 +71,7 @@ let config = JSON.parse(localStorage.getItem("custom_portfolio_cfg")) || structu
 if (!Array.isArray(config.contributions) || config.contributions.length !== 196) {
   config.contributions = generateSeedContributions();
 }
+if (!Array.isArray(config.contributionDetails)) config.contributionDetails = [];
 if (config.githubUsername === undefined) config.githubUsername = "ZachC-1";
 if (config.autoSyncGithub === undefined) config.autoSyncGithub = true;
 
@@ -89,6 +81,7 @@ let isBoring = false;
 let isDark = true;
 let keyBuffer = "";
 let githubSyncTimer = null;
+const commitFilesCache = {};
 
 const $ = (id) => document.getElementById(id);
 
@@ -107,25 +100,72 @@ function showToast(msg) {
 }
 
 // ============================================================
-// LIVE GITHUB CONTRIBUTIONS FETCHER (AUTO-SYNCS ZACHC-1)
+// LIVE GITHUB CONTRIBUTIONS & REPO/FILE FETCHER (ZACHC-1)
 // ============================================================
 async function fetchGithubContributions(username) {
   if (!username || !username.trim()) return false;
   try {
     const cleanUser = username.trim();
-    const res = await fetch(`https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(cleanUser)}?y=last`);
-    if (!res.ok) throw new Error("GitHub user not found");
-    const data = await res.json();
+
+    const [contribRes, eventsRes] = await Promise.all([
+      fetch(`https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(cleanUser)}?y=last`),
+      fetch(`https://api.github.com/users/${encodeURIComponent(cleanUser)}/events/public?per_page=100`)
+    ]);
+
+    if (!contribRes.ok) throw new Error("GitHub user not found");
+    const data = await contribRes.json();
+
+    // Map public events & commit SHAs by YYYY-MM-DD
+    const detailsByDate = {};
+    if (eventsRes.ok) {
+      const events = await eventsRes.json();
+      events.forEach(ev => {
+        const dateKey = ev.created_at.split("T")[0];
+        if (!detailsByDate[dateKey]) {
+          detailsByDate[dateKey] = { notes: [], commits: [] };
+        }
+
+        const fullRepo = ev.repo.name;
+        const repoName = fullRepo.replace(`${cleanUser}/`, "");
+
+        if (ev.type === "PushEvent" && ev.payload?.commits) {
+          ev.payload.commits.forEach(c => {
+            const msg = c.message.split("\n")[0];
+            detailsByDate[dateKey].notes.push(`• [${repoName}] ${msg}`);
+            detailsByDate[dateKey].commits.push({
+              fullRepo,
+              repoName,
+              sha: c.sha,
+              message: msg
+            });
+          });
+        } else if (ev.type === "CreateEvent") {
+          detailsByDate[dateKey].notes.push(`• [${repoName}] Created ${ev.payload.ref_type || "repo"}`);
+        } else if (ev.type === "PullRequestEvent") {
+          detailsByDate[dateKey].notes.push(`• [${repoName}] PR ${ev.payload.action}`);
+        }
+      });
+    }
 
     // Last 196 days (28 weeks x 7 days)
     const recentDays = (data.contributions || []).slice(-196);
     if (recentDays.length === 0) return false;
 
     const padded = Array(Math.max(0, 196 - recentDays.length))
-      .fill({ level: 0, count: 0 })
+      .fill({ date: "", level: 0, count: 0 })
       .concat(recentDays);
 
     config.contributions = padded.map(day => Math.min(4, Math.max(0, Number(day.level) || 0)));
+    config.contributionDetails = padded.map(day => {
+      const entry = detailsByDate[day.date] || { notes: [], commits: [] };
+      return {
+        date: day.date,
+        count: Number(day.count) || 0,
+        notes: [...new Set(entry.notes)],
+        commits: entry.commits
+      };
+    });
+
     const totalRecent = padded.reduce((sum, day) => sum + (Number(day.count) || 0), 0);
 
     if (!config.contribSummaryText || config.contribSummaryText.includes("contributions in the last 6 months")) {
@@ -140,6 +180,67 @@ async function fetchGithubContributions(username) {
     console.warn("GitHub sync failed:", err);
     return false;
   }
+}
+
+async function openContributionModal(info) {
+  if (!info || !info.date) return;
+
+  $("modal-quote").innerHTML = `<strong>${info.date}</strong> · ${info.count} contribution${info.count === 1 ? "" : "s"}`;
+  $("modal-author").innerHTML = `<span style="opacity:0.7;">Fetching changed files from GitHub...</span>`;
+  $("note-modal").classList.add("open");
+
+  if (!info.commits || info.commits.length === 0) {
+    const fallback = info.notes && info.notes.length > 0
+      ? info.notes.join("<br>")
+      : "No public commit file details available for this date (older than 90 days or private repo).";
+    $("modal-author").innerHTML = `<div style="margin-top:8px; line-height:1.6;">${fallback}</div>`;
+    return;
+  }
+
+  const commitsToFetch = info.commits.slice(0, 5);
+  const results = await Promise.all(commitsToFetch.map(async (c) => {
+    const cacheKey = `${c.fullRepo}@${c.sha}`;
+    if (!commitFilesCache[cacheKey]) {
+      try {
+        const res = await fetch(`https://api.github.com/repos/${c.fullRepo}/commits/${c.sha}`);
+        if (res.ok) {
+          const commitData = await res.json();
+          commitFilesCache[cacheKey] = (commitData.files || []).map(f => ({
+            filename: f.filename,
+            status: f.status,
+            additions: f.additions,
+            deletions: f.deletions
+          }));
+        } else {
+          commitFilesCache[cacheKey] = [];
+        }
+      } catch {
+        commitFilesCache[cacheKey] = [];
+      }
+    }
+    return { ...c, files: commitFilesCache[cacheKey] };
+  }));
+
+  const html = results.map(c => {
+    const filesList = c.files.length > 0
+      ? c.files.map(f => `
+          <div style="font-family:'JetBrains Mono',monospace; font-size:12px; padding:2px 0 2px 10px;">
+            📄 <strong>${f.filename}</strong>
+            <span style="color:#16A34A;">+${f.additions}</span>
+            <span style="color:#EF4444;">-${f.deletions}</span>
+          </div>
+        `).join("")
+      : `<div style="font-size:12px; opacity:0.7; padding-left:10px;">(No file diff available)</div>`;
+
+    return `
+      <div style="margin-top:12px; text-align:left;">
+        <div style="font-weight:700; font-size:13px;">[${c.repoName}] ${c.message}</div>
+        ${filesList}
+      </div>
+    `;
+  }).join("");
+
+  $("modal-author").innerHTML = html;
 }
 
 // ============================================================
@@ -157,6 +258,9 @@ async function loadGlobalConfig() {
           config = { ...structuredClone(DEFAULT_CONFIG), ...remoteData };
           if (!Array.isArray(config.contributions) || config.contributions.length !== 196) {
             config.contributions = generateSeedContributions();
+          }
+          if (!Array.isArray(config.contributionDetails)) {
+            config.contributionDetails = [];
           }
           localStorage.setItem("custom_portfolio_cfg", JSON.stringify(config));
         }
@@ -215,12 +319,26 @@ function renderContributionGrid() {
   const cells = Array.isArray(config.contributions) && config.contributions.length === 196
     ? config.contributions
     : generateSeedContributions();
+  const details = Array.isArray(config.contributionDetails) ? config.contributionDetails : [];
 
   let totalCommits = 0;
   grid.innerHTML = cells.map((level, idx) => {
     const lvl = Math.min(4, Math.max(0, Number(level) || 0));
     totalCommits += lvl * 2;
-    return `<div class="contrib-cell" data-level="${lvl}" title="Day ${idx + 1}: level ${lvl}"></div>`;
+
+    const info = details[idx];
+    let tooltip = `Day ${idx + 1}: level ${lvl}`;
+    let hasDetails = false;
+
+    if (info && info.date) {
+      hasDetails = true;
+      tooltip = `${info.date}: ${info.count} contribution${info.count === 1 ? "" : "s"}`;
+      if (info.notes && info.notes.length > 0) {
+        tooltip += `\n${info.notes.slice(0, 4).join("\n")}\n(Click to inspect files)`;
+      }
+    }
+
+    return `<div class="contrib-cell" data-level="${lvl}" data-day-idx="${idx}" title="${tooltip.replace(/"/g, "&quot;")}" style="${hasDetails ? "cursor:pointer;" : ""}"></div>`;
   }).join("");
 
   $("contrib-summary").textContent = config.contribSummaryText?.trim()
@@ -504,7 +622,7 @@ function updateClock() {
 const quips = [
   "yo i was sleeping!!",
   "+100 aura for poking",
-  "go away!",
+  "go ship something!",
   "ipswich calling ☕",
   "stop poking me lol",
   "locked in 24/7"
@@ -630,6 +748,14 @@ function bindEvents() {
   });
 
   $("wall-toggle-btn").addEventListener("click", () => $("wall-drawer").classList.toggle("open"));
+
+  // Click Contribution Square to Inspect Changed Repo & Files
+  $("contrib-grid").addEventListener("click", (e) => {
+    const cell = e.target.closest(".contrib-cell");
+    if (!cell) return;
+    const info = (config.contributionDetails || [])[Number(cell.dataset.dayIdx)];
+    if (info) openContributionModal(info);
+  });
 
   // Full Testimonial Modal
   document.addEventListener("click", (e) => {
@@ -910,15 +1036,6 @@ function bindEvents() {
   });
 }
 
-function saveConfig() {
-  config.lastTouchedAt = Date.now();
-  config.lastUpdated = new Date().toISOString().split("T")[0];
-  if ($("cfg-updated")) $("cfg-updated").value = config.lastUpdated;
-
-  localStorage.setItem("custom_portfolio_cfg", JSON.stringify(config));
-  renderPortfolio();
-  updateClock();
-}
 // Initialize Dark Theme & App
 document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
 $("lights-toggle-btn").textContent = isDark ? "lights on" : "lights off";
@@ -927,5 +1044,3 @@ loadGlobalConfig();
 updateClock();
 setInterval(updateClock, 15000);
 setupDrawingWall();
-bindEvents();
-updateLockStateUI();
