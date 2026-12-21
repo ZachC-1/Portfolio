@@ -66,6 +66,16 @@ const DEFAULT_CONFIG = {
   archivedProjects: [],
   experience: [
     {
+      "period": "2023 - Present",
+      "company": "Spartan Race",
+      "url": "https://spartan.com",
+      "current": true,
+      "role": "On-course team member",
+      "desc": "Providing support on race courses to both participants and spectators to make sure they are safe and happy while maintaining frequent contact with other staff on the radio.",
+      "stack": "",
+      "callout": "I've been around the wold doing this!!"
+    },
+    {
       period: "2024 - 2026",
       company: "Creative Computing Club CIC",
       url: "https://www.creativecomputingclub.com/",
