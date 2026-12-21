@@ -744,7 +744,8 @@ const quips = [
   "poke me, get aura",
   "i'm a sticker, not a bot",
   "poke me, get aura points",
-  "i'm not a bot, i'm a sticker"
+  "i'm not a bot, i'm a sticker",
+  "OOOH A SQUIREL!! SYRILLLLL!"
 
 ];
 
