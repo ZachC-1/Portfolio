@@ -125,30 +125,40 @@ async function fetchGithubContributions(username) {
     if (!contribRes.ok) throw new Error("GitHub user not found");
     const data = await contribRes.json();
 
-    // Map public events & commit SHAs by YYYY-MM-DD
+    // Map public events & commit SHAs/ranges by YYYY-MM-DD
     const detailsByDate = {};
     if (eventsRes.ok) {
       const events = await eventsRes.json();
       events.forEach(ev => {
         const dateKey = ev.created_at.split("T")[0];
         if (!detailsByDate[dateKey]) {
-          detailsByDate[dateKey] = { notes: [], commits: [] };
+          detailsByDate[dateKey] = { notes: [], pushes: [] };
         }
 
         const fullRepo = ev.repo.name;
         const repoName = fullRepo.replace(`${cleanUser}/`, "");
 
-        if (ev.type === "PushEvent" && ev.payload?.commits) {
-          ev.payload.commits.forEach(c => {
-            const msg = c.message.split("\n")[0];
-            detailsByDate[dateKey].notes.push(`• [${repoName}] ${msg}`);
-            detailsByDate[dateKey].commits.push({
+        if (ev.type === "PushEvent") {
+          if (Array.isArray(ev.payload?.commits) && ev.payload.commits.length > 0) {
+            ev.payload.commits.forEach(c => {
+              const msg = c.message.split("\n")[0];
+              detailsByDate[dateKey].notes.push(`• [${repoName}] ${msg}`);
+              detailsByDate[dateKey].pushes.push({
+                fullRepo,
+                repoName,
+                sha: c.sha,
+                message: msg
+              });
+            });
+          } else if (ev.payload?.head) {
+            detailsByDate[dateKey].notes.push(`• [${repoName}] Pushed changes (click to view files)`);
+            detailsByDate[dateKey].pushes.push({
               fullRepo,
               repoName,
-              sha: c.sha,
-              message: msg
+              before: ev.payload.before,
+              head: ev.payload.head
             });
-          });
+          }
         } else if (ev.type === "CreateEvent") {
           detailsByDate[dateKey].notes.push(`• [${repoName}] Created ${ev.payload.ref_type || "repo"}`);
         } else if (ev.type === "PullRequestEvent") {
@@ -167,12 +177,12 @@ async function fetchGithubContributions(username) {
 
     config.contributions = padded.map(day => Math.min(4, Math.max(0, Number(day.level) || 0)));
     config.contributionDetails = padded.map(day => {
-      const entry = detailsByDate[day.date] || { notes: [], commits: [] };
+      const entry = detailsByDate[day.date] || { notes: [], pushes: [] };
       return {
         date: day.date,
         count: Number(day.count) || 0,
         notes: [...new Set(entry.notes)],
-        commits: entry.commits
+        pushes: entry.pushes
       };
     });
 
@@ -199,41 +209,55 @@ async function openContributionModal(info) {
   $("modal-author").innerHTML = `<span style="opacity:0.7;">Fetching changed files from GitHub...</span>`;
   $("note-modal").classList.add("open");
 
-  if (!info.commits || info.commits.length === 0) {
+  const items = info.pushes || info.commits || [];
+  if (items.length === 0) {
     const fallback = info.notes && info.notes.length > 0
       ? info.notes.join("<br>")
-      : "No public commit file details available for this date (older than 90 days or private repo).";
+      : "No public commit details available for this date (older than 90 days or private repo).";
     $("modal-author").innerHTML = `<div style="margin-top:8px; line-height:1.6;">${fallback}</div>`;
     return;
   }
 
-  const commitsToFetch = info.commits.slice(0, 5);
-  const results = await Promise.all(commitsToFetch.map(async (c) => {
-    const cacheKey = `${c.fullRepo}@${c.sha}`;
-    if (!commitFilesCache[cacheKey]) {
+  const pushesToFetch = items.slice(0, 5);
+  const results = await Promise.all(pushesToFetch.map(async (p) => {
+    const key = p.sha ? `${p.fullRepo}@${p.sha}` : `${p.fullRepo}@${p.before}...${p.head}`;
+    if (!commitFilesCache[key]) {
       try {
-        const res = await fetch(`https://api.github.com/repos/${c.fullRepo}/commits/${c.sha}`);
+        const isValidBefore = p.before && !/^0+$/.test(p.before);
+        const endpoint = p.sha
+          ? `https://api.github.com/repos/${p.fullRepo}/commits/${p.sha}`
+          : isValidBefore
+            ? `https://api.github.com/repos/${p.fullRepo}/compare/${p.before}...${p.head}`
+            : `https://api.github.com/repos/${p.fullRepo}/commits/${p.head}`;
+
+        const res = await fetch(endpoint);
         if (res.ok) {
-          const commitData = await res.json();
-          commitFilesCache[cacheKey] = (commitData.files || []).map(f => ({
-            filename: f.filename,
-            status: f.status,
-            additions: f.additions,
-            deletions: f.deletions
-          }));
+          const data = await res.json();
+          const messages = Array.isArray(data.commits) && data.commits.length > 0
+            ? data.commits.map(c => c.commit.message.split("\n")[0]).join(" · ")
+            : (data.commit?.message?.split("\n")[0] || p.message || "Updated files");
+
+          commitFilesCache[key] = {
+            message: messages,
+            files: (data.files || []).map(f => ({
+              filename: f.filename,
+              additions: f.additions,
+              deletions: f.deletions
+            }))
+          };
         } else {
-          commitFilesCache[cacheKey] = [];
+          commitFilesCache[key] = { message: p.message || "Commit details unavailable", files: [] };
         }
       } catch {
-        commitFilesCache[cacheKey] = [];
+        commitFilesCache[key] = { message: p.message || "Error fetching files", files: [] };
       }
     }
-    return { ...c, files: commitFilesCache[cacheKey] };
+    return { ...p, ...commitFilesCache[key] };
   }));
 
-  const html = results.map(c => {
-    const filesList = c.files.length > 0
-      ? c.files.map(f => `
+  const html = results.map(r => {
+    const filesList = r.files.length > 0
+      ? r.files.map(f => `
           <div style="font-family:'JetBrains Mono',monospace; font-size:12px; padding:2px 0 2px 10px;">
             📄 <strong>${f.filename}</strong>
             <span style="color:#16A34A;">+${f.additions}</span>
@@ -244,7 +268,7 @@ async function openContributionModal(info) {
 
     return `
       <div style="margin-top:12px; text-align:left;">
-        <div style="font-weight:700; font-size:13px;">[${c.repoName}] ${c.message}</div>
+        <div style="font-weight:700; font-size:13px;">[${r.repoName}] ${r.message}</div>
         ${filesList}
       </div>
     `;
