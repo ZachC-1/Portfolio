@@ -1,5 +1,15 @@
 /**
  * ============================================================
+ * 1. OWNER PASSWORD & GLOBAL CLOUD STORAGE (JSONBIN.IO)
+ * ============================================================
+ */
+const ADMIN_PASSWORD = "admin123";
+const JSONBIN_BIN_ID = "6b28591d26847e55ce6722a5";
+const JSONBIN_MASTER_KEY = "$2a$10$9.fvxUpJHHg1c9moh2q/oO8YqPndXEBA3mh.eToju5cWCM4ayY2Ze";
+const JSONBIN_URL = `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`;
+
+/**
+ * ============================================================
  * 2. DEFAULT PORTFOLIO DATA (PRE-CONNECTED TO ZACHC-1)
  * ============================================================
  */
