@@ -306,7 +306,7 @@ a:hover {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 10px 14px;
   margin-top: 18px;
   font-family: var(--font-mono);
   font-size: 12.5px;
@@ -332,6 +332,36 @@ a:hover {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
 }
+
+.currently-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 2px 9px;
+  border-radius: 99px;
+  max-width: 100%;
+}
+
+.currently-prefix {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.discord-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22C55E;
+  flex-shrink: 0;
+}
+.discord-dot[data-status="idle"] { background: #F59E0B; }
+.discord-dot[data-status="dnd"] { background: #EF4444; }
+.discord-dot[data-status="offline"] { background: var(--text-faint); }
 
 .status-link {
   background: none;
@@ -1067,6 +1097,10 @@ section {
   font-size: 12px;
   color: #EF4444;
   min-height: 16px;
+}
+
+.masked-secret {
+  -webkit-text-security: disc;
 }
 
 .customizer-body {
