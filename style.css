@@ -1024,6 +1024,7 @@ section {
   transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .customizer-panel.open {
@@ -1038,6 +1039,9 @@ section {
   align-items: center;
   font-weight: 700;
   font-size: 15px;
+  flex-shrink: 0;
+  background: var(--surface);
+  z-index: 30;
 }
 
 .customizer-lock-view {
@@ -1045,6 +1049,7 @@ section {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  overflow-y: auto;
 }
 
 .lock-icon {
@@ -1065,20 +1070,26 @@ section {
 }
 
 .customizer-body {
-  padding: 14px 18px;
+  padding: 0 18px 20px;
   overflow-y: auto;
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
 .editor-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--surface);
   display: flex;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 5px;
   border-bottom: 1px solid var(--border);
-  padding-bottom: 8px;
-  overflow-x: auto;
+  padding: 12px 0;
+  flex-shrink: 0;
 }
 
 .editor-tab {
@@ -1086,8 +1097,8 @@ section {
   font-size: 11.5px;
   padding: 5px 9px;
   border-radius: 6px;
-  border: 1px solid transparent;
-  background: transparent;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
   color: var(--text-muted);
   cursor: pointer;
   white-space: nowrap;
@@ -1096,6 +1107,7 @@ section {
 .editor-tab.active {
   background: var(--text);
   color: var(--bg);
+  border-color: var(--text);
   font-weight: 600;
 }
 
@@ -1103,11 +1115,36 @@ section {
   display: none;
   flex-direction: column;
   gap: 12px;
+  position: relative;
+  z-index: 1;
 }
 
 .tab-pane.active {
   display: flex;
 }
+
+.contrib-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(28, 1fr);
+  gap: 2px;
+  padding: 8px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.contrib-editor-cell {
+  aspect-ratio: 1;
+  border: none;
+  border-radius: 2px;
+  background: var(--contrib-0);
+  cursor: pointer;
+}
+
+.contrib-editor-cell[data-level="1"] { background: var(--contrib-1); }
+.contrib-editor-cell[data-level="2"] { background: var(--contrib-2); }
+.contrib-editor-cell[data-level="3"] { background: var(--contrib-3); }
+.contrib-editor-cell[data-level="4"] { background: var(--contrib-4); }
 
 .pane-header {
   display: flex;
