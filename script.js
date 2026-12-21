@@ -37,7 +37,9 @@ const DEFAULT_CONFIG = {
   role: "Student at Suffolk New College",
   city: "Ipswich, UK",
   timezone: "Europe/London",
-  lastUpdated: "2026-12-20",
+  currentlyStatus: "coding & studying",
+  discordUserId: "",
+  lastUpdated: "2026-09-27",
   accentColor: "#16A34A",
   githubUsername: "ZachC-1",
   autoSyncGithub: true,
@@ -46,7 +48,7 @@ const DEFAULT_CONFIG = {
   contribSummaryText: "",
   bioHTML: `I'm just a 17 year old trying to eventually make it to being a paramedic <span class="aura-badge">+1000 aura</span> I've been coding since I was 6, since I was 12 I've been learning to go into healthcare. <span class="aura-badge">Peak.</span>`,
   ctaHeadline: "Building something? Let's talk.",
-  calLink: "https://cal.com/zach-chapman",
+  calLink: "https://cal.com",
   email: "zack_c1@icloud.com",
   socials: [
     { label: "Instagram", url: "https://instagram.com/zackc1_" },
@@ -65,16 +67,6 @@ const DEFAULT_CONFIG = {
   ],
   archivedProjects: [],
   experience: [
-    {
-      "period": "2023 - Present",
-      "company": "Spartan Race",
-      "url": "https://spartan.com",
-      "current": true,
-      "role": "On-course team member",
-      "desc": "Providing support on race courses to both participants and spectators to make sure they are safe and happy while maintaining frequent contact with other staff on the radio.",
-      "stack": "",
-      "callout": "I've been around the wold doing this!!"
-    },
     {
       period: "2024 - 2026",
       company: "Creative Computing Club CIC",
@@ -99,6 +91,8 @@ if (!Array.isArray(config.contributions) || config.contributions.length !== 196)
 if (!Array.isArray(config.contributionDetails)) config.contributionDetails = [];
 if (config.githubUsername === undefined) config.githubUsername = "ZachC-1";
 if (config.autoSyncGithub === undefined) config.autoSyncGithub = true;
+if (config.currentlyStatus === undefined) config.currentlyStatus = "coding & studying";
+if (config.discordUserId === undefined) config.discordUserId = "";
 
 let isUnlocked = sessionStorage.getItem("portfolio_owner_unlocked") === "true";
 let auraPoints = 0;
@@ -106,6 +100,8 @@ let isBoring = false;
 let isDark = true;
 let keyBuffer = "";
 let githubSyncTimer = null;
+let discordSyncTimer = null;
+let discordLiveState = null;
 const commitFilesCache = {};
 
 const $ = (id) => document.getElementById(id);
@@ -122,6 +118,91 @@ function showToast(msg) {
   toast.classList.add("show");
   clearTimeout(toast._timer);
   toast._timer = setTimeout(() => toast.classList.remove("show"), 2600);
+}
+
+// ============================================================
+// LIVE DISCORD RICH PRESENCE (LANYARD) & CURRENTLY PILL
+// ============================================================
+async function fetchDiscordPresence() {
+  const userId = (config.discordUserId || "").trim();
+  if (!userId) {
+    discordLiveState = null;
+    updateCurrentlyPill();
+    return;
+  }
+
+  try {
+    const res = await fetch(`https://api.lanyard.rest/v1/users/${encodeURIComponent(userId)}`);
+    if (!res.ok) throw new Error("Lanyard fetch failed");
+    const json = await res.json();
+    if (!json.success || !json.data) throw new Error("Invalid Lanyard data");
+
+    const d = json.data;
+    const status = d.discord_status || "offline";
+
+    if (status === "offline") {
+      discordLiveState = null;
+      updateCurrentlyPill();
+      return;
+    }
+
+    if (d.listening_to_spotify && d.spotify) {
+      discordLiveState = {
+        status,
+        prefix: "listening:",
+        text: `${d.spotify.song} — ${d.spotify.artist}`
+      };
+    } else {
+      const richApp = (d.activities || []).find(a => a.type === 0);
+      const customStatus = (d.activities || []).find(a => a.type === 4);
+
+      if (richApp) {
+        const detail = richApp.details ? ` (${richApp.details})` : "";
+        discordLiveState = {
+          status,
+          prefix: "currently:",
+          text: `${richApp.name}${detail}`
+        };
+      } else if (customStatus && customStatus.state) {
+        discordLiveState = {
+          status,
+          prefix: "currently:",
+          text: customStatus.state
+        };
+      } else {
+        discordLiveState = {
+          status,
+          prefix: "discord:",
+          text: status === "dnd" ? "do not disturb" : status
+        };
+      }
+    }
+
+    updateCurrentlyPill();
+  } catch (err) {
+    console.warn("Discord presence unavailable:", err);
+    discordLiveState = null;
+    updateCurrentlyPill();
+  }
+}
+
+function updateCurrentlyPill() {
+  const pill = $("currently-pill");
+  if (!pill) return;
+
+  if (discordLiveState) {
+    pill.innerHTML = `<span class="discord-dot" data-status="${discordLiveState.status}"></span><span class="currently-prefix">${discordLiveState.prefix}</span> <span>${discordLiveState.text}</span>`;
+    pill.style.display = "inline-flex";
+    return;
+  }
+
+  const fallback = (config.currentlyStatus || "").trim();
+  if (fallback) {
+    pill.innerHTML = `<span class="currently-prefix">currently:</span> <span id="currently-display">${fallback}</span>`;
+    pill.style.display = "inline-flex";
+  } else {
+    pill.style.display = "none";
+  }
 }
 
 // ============================================================
@@ -302,6 +383,7 @@ async function loadGlobalConfig() {
   }
 
   renderPortfolio();
+  fetchDiscordPresence();
 
   if (config.autoSyncGithub && config.githubUsername) {
     await fetchGithubContributions(config.githubUsername);
@@ -391,6 +473,8 @@ function renderPortfolio() {
   $("hero-role").textContent = config.role;
   $("hero-bio").innerHTML = config.bioHTML;
   $("city-display").textContent = config.city;
+  updateCurrentlyPill();
+
   $("cta-headline").textContent = config.ctaHeadline;
   $("cta-primary-btn").href = config.calLink;
   $("cta-email-btn").href = `mailto:${config.email}`;
@@ -520,6 +604,8 @@ function renderAllEditors() {
   $("cfg-role").value = config.role;
   $("cfg-city").value = config.city;
   $("cfg-tz").value = config.timezone;
+  if ($("cfg-currently")) $("cfg-currently").value = config.currentlyStatus || "";
+  if ($("cfg-discord-id")) $("cfg-discord-id").value = config.discordUserId || "";
   $("cfg-email").value = config.email;
   $("cfg-cal").value = config.calLink;
   $("cfg-cta").value = config.ctaHeadline;
@@ -646,7 +732,7 @@ function updateClock() {
 const quips = [
   "yo i was sleeping!!",
   "+100 aura for poking",
-  "go awayy!",
+  "go ship something!",
   "ipswich calling ☕",
   "stop poking me lol",
   "locked in 24/7"
@@ -816,7 +902,7 @@ function bindEvents() {
     $("customizer-panel").classList.remove("open");
   });
 
-  // Hashed Password + Session-Only JSONBin Key Login
+  // Hashed Password + Browser-Autofillable Session JSONBin Key Login
   $("customizer-lock-view").addEventListener("submit", async (e) => {
     e.preventDefault();
     const entered = $("owner-password-input").value;
@@ -829,6 +915,18 @@ function bindEvents() {
       if (enteredKey) {
         sessionStorage.setItem("portfolio_jsonbin_key", enteredKey);
       }
+
+      if (window.PasswordCredential && enteredKey) {
+        try {
+          const cred = new PasswordCredential({
+            id: entered,
+            password: enteredKey,
+            name: "Portfolio Owner"
+          });
+          await navigator.credentials.store(cred);
+        } catch {}
+      }
+
       $("owner-password-input").value = "";
       if ($("owner-jsonbin-key-input")) $("owner-jsonbin-key-input").value = "";
       $("lock-error-msg").textContent = "";
@@ -874,6 +972,19 @@ function bindEvents() {
           showToast(`Auto-synced @${username}'s GitHub graph`);
         }
       }, 600);
+    });
+  }
+
+  if ($("cfg-discord-id")) {
+    $("cfg-discord-id").addEventListener("input", (e) => {
+      if (!isUnlocked) return;
+      config.discordUserId = e.target.value.trim();
+      saveConfig();
+
+      clearTimeout(discordSyncTimer);
+      discordSyncTimer = setTimeout(() => {
+        fetchDiscordPresence();
+      }, 500);
     });
   }
 
@@ -924,6 +1035,7 @@ function bindEvents() {
     ["cfg-role", "role"],
     ["cfg-city", "city"],
     ["cfg-tz", "timezone"],
+    ["cfg-currently", "currentlyStatus"],
     ["cfg-email", "email"],
     ["cfg-cal", "calLink"],
     ["cfg-cta", "ctaHeadline"],
@@ -935,6 +1047,7 @@ function bindEvents() {
   ];
 
   profileFields.forEach(([elId, key]) => {
+    if (!$(elId)) return;
     $(elId).addEventListener("input", (e) => {
       if (!isUnlocked) return;
       config[key] = key === "archiveTotalCount" ? Number(e.target.value) : e.target.value;
@@ -1050,6 +1163,7 @@ function bindEvents() {
     config = structuredClone(DEFAULT_CONFIG);
     localStorage.removeItem("custom_portfolio_cfg");
     renderPortfolio();
+    fetchDiscordPresence();
     await fetchGithubContributions(config.githubUsername);
     renderAllEditors();
     updateClock();
@@ -1064,6 +1178,7 @@ $("lights-toggle-btn").textContent = isDark ? "lights on" : "lights off";
 loadGlobalConfig();
 updateClock();
 setInterval(updateClock, 15000);
+setInterval(fetchDiscordPresence, 30000);
 setupDrawingWall();
 bindEvents();
 updateLockStateUI();
