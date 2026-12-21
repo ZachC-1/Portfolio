@@ -198,17 +198,17 @@
       </div>
     </div>
 
-    <!-- LOCKED PASSWORD VIEW -->
-    <form class="customizer-lock-view" id="customizer-lock-view">
+<!-- LOCKED PASSWORD VIEW -->
+    <form class="customizer-lock-view" id="customizer-lock-view" method="post" action="#unlock">
       <div class="lock-icon">🔐</div>
-      <p class="lock-desc">Enter your owner password to unlock full portfolio editing (GitHub sync, projects, socials, experience, bio, and theme).</p>
+      <p class="lock-desc">Enter your owner password and JSONBin Access Key to unlock full portfolio editing.</p>
       <div class="field-group">
         <label for="owner-password-input">Owner Password</label>
-        <input type="password" id="owner-password-input" placeholder="Enter password..." autocomplete="current-password" required />
+        <input type="text" id="owner-password-input" name="username" class="masked-secret" placeholder="Enter password..." autocomplete="username" required />
       </div>
       <div class="field-group">
-        <label for="owner-jsonbin-key-input">JSONBin Access Key (for Global Publish)</label>
-        <input type="password" id="owner-jsonbin-key-input" placeholder="Paste JSONBin key (stored in session only)..." autocomplete="current-password" required/>
+        <label for="owner-jsonbin-key-input">JSONBin Access Key (Saved as Password)</label>
+        <input type="password" id="owner-jsonbin-key-input" name="password" placeholder="Paste JSONBin key..." autocomplete="current-password" />
       </div>
       <p class="lock-error" id="lock-error-msg"></p>
       <button type="submit" class="btn-solid" style="width:100%; justify-content:center; margin-top:6px;">Unlock Editor</button>
