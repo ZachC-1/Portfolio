@@ -1,12 +1,17 @@
 /**
  * ============================================================
- * 1. OWNER PASSWORD & GLOBAL CLOUD STORAGE (JSONBIN.IO)
+ * 1. HASHED OWNER GATE & SESSION-ONLY CLOUD KEY (JSONBIN.IO)
  * ============================================================
  */
-const ADMIN_PASSWORD = "admin123";
+// SHA-256 hash of your admin password (default below = "admin123")
+const ADMIN_PASSWORD_HASH = "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9";
 const JSONBIN_BIN_ID = "6b28591d26847e55ce6722a5";
-const JSONBIN_MASTER_KEY = "$2a$10$9.fvxUpJHHg1c9moh2q/oO8YqPndXEBA3mh.eToju5cWCM4ayY2Ze";
 const JSONBIN_URL = `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`;
+
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
 
 /**
  * ============================================================
@@ -117,7 +122,6 @@ async function fetchGithubContributions(username) {
   try {
     const cleanUser = username.trim();
 
-    // Fetch 196-day heatmap AND list of user's public repos in parallel
     const [contribRes, reposRes] = await Promise.all([
       fetch(`https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(cleanUser)}?y=last`),
       fetch(`https://api.github.com/users/${encodeURIComponent(cleanUser)}/repos?per_page=30&sort=pushed`)
@@ -130,7 +134,6 @@ async function fetchGithubContributions(username) {
       ? (await reposRes.json()).filter(r => !r.fork).map(r => r.full_name)
       : [];
 
-    // Last 196 days (28 weeks x 7 days)
     const recentDays = (data.contributions || []).slice(-196);
     if (recentDays.length === 0) return false;
 
@@ -179,7 +182,6 @@ async function openContributionModal(info) {
 
   if (!commitFilesCache[cacheKey]) {
     try {
-      // Pad +/- 1 day window to catch midnight UTC vs UK local time differences
       const base = new Date(`${info.date}T00:00:00Z`);
       const since = new Date(base.getTime() - 6 * 3600 * 1000).toISOString();
       const until = new Date(base.getTime() + 30 * 3600 * 1000).toISOString();
@@ -192,7 +194,6 @@ async function openContributionModal(info) {
         }
       }
 
-      // Query commits on that date across up to 8 most recently pushed repos
       const repoCommits = await Promise.all(repos.slice(0, 8).map(async (fullRepo) => {
         try {
           const cRes = await fetch(`https://api.github.com/repos/${fullRepo}/commits?since=${since}&until=${until}&per_page=10`);
@@ -213,7 +214,6 @@ async function openContributionModal(info) {
 
       const matchedCommits = repoCommits.flat().slice(0, 6);
 
-      // Fetch exact modified files for each matched commit
       const detailed = await Promise.all(matchedCommits.map(async (c) => {
         try {
           const fRes = await fetch(`https://api.github.com/repos/${c.fullRepo}/commits/${c.sha}`);
@@ -265,7 +265,7 @@ async function openContributionModal(info) {
 }
 
 // ============================================================
-// GLOBAL CLOUD SYNC (JSONBIN.IO)
+// GLOBAL CLOUD SYNC (JSONBIN.IO — PUBLIC READ, SESSION KEY WRITE)
 // ============================================================
 async function loadGlobalConfig() {
   if (JSONBIN_BIN_ID && !JSONBIN_BIN_ID.includes("PASTE_YOUR")) {
@@ -302,8 +302,10 @@ async function loadGlobalConfig() {
 
 async function publishGlobalConfig() {
   if (!isUnlocked) return;
-  if (!JSONBIN_BIN_ID || JSONBIN_BIN_ID.includes("PASTE_YOUR")) {
-    showToast("Add your JSONBin ID & Master Key in script.js first!");
+  const sessionKey = sessionStorage.getItem("portfolio_jsonbin_key") || "";
+
+  if (!sessionKey) {
+    showToast("Lock & re-login with your JSONBin Access Key to publish globally.");
     return;
   }
 
@@ -312,19 +314,23 @@ async function publishGlobalConfig() {
   btn.textContent = "Publishing globally...";
   btn.disabled = true;
 
+  const authHeader = sessionKey.startsWith("$2a$") || sessionKey.startsWith("$2b$")
+    ? { "X-Master-Key": sessionKey }
+    : { "X-Access-Key": sessionKey };
+
   try {
     const res = await fetch(JSONBIN_URL, {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
-        "X-Master-Key": JSONBIN_MASTER_KEY
+        ...authHeader
       },
       body: JSON.stringify(config)
     });
     if (!res.ok) throw new Error("Publish failed");
     showToast("Published globally! Everyone sees your changes 🌐");
   } catch (err) {
-    showToast("Error publishing — check your JSONBin keys.");
+    showToast("Error publishing — check your JSONBin Access Key.");
     console.error(err);
   } finally {
     btn.textContent = originalText;
@@ -386,14 +392,12 @@ function renderPortfolio() {
 
   renderContributionGrid();
 
-  // Marquee Days Calculation
   const lastDate = new Date(config.lastUpdated);
   const diffDays = Math.max(0, Math.floor((Date.now() - lastDate.getTime()) / (1000 * 60 * 60 * 24)));
   const dayText = isNaN(diffDays) ? "?" : diffDays;
   const itemHTML = `<span>i haven't updated this sh*t in a while, ${dayText} days since i last touched this. ✎</span>`;
   $("marquee-track").innerHTML = itemHTML.repeat(10);
 
-  // Featured Projects
   $("featured-projects").innerHTML = config.featuredProjects.map(p => `
     <a href="${p.url || '#'}" target="_blank" rel="noopener" class="project-card">
       <div class="project-top">
@@ -405,7 +409,6 @@ function renderPortfolio() {
     </a>
   `).join("");
 
-  // Archived Projects
   $("archive-drawer").innerHTML = config.archivedProjects.map(p => `
     <a href="${p.url || '#'}" target="_blank" rel="noopener" class="project-card">
       <div class="project-top">
@@ -417,7 +420,6 @@ function renderPortfolio() {
     </a>
   `).join("");
 
-  // Experience Timeline
   $("timeline-list").innerHTML = config.experience.map(item => `
     <li class="timeline-item">
       <div>
@@ -437,7 +439,6 @@ function renderPortfolio() {
     </li>
   `).join("");
 
-  // Testimonials
   $("testimonials-list").innerHTML = config.testimonials.map((t, idx) => `
     <div class="testimonial-card">
       <div class="testimonial-quote">“${t.shortQuote}”</div>
@@ -454,7 +455,6 @@ function renderPortfolio() {
     </div>
   `).join("");
 
-  // Scrapbook
   $("scrapbook-grid").innerHTML = config.scrapbook.map(s => `
     <div class="polaroid">
       <div class="polaroid-img" style="background: ${s.gradient};">
@@ -465,7 +465,6 @@ function renderPortfolio() {
     </div>
   `).join("");
 
-  // Socials
   if (config.socials.length === 0) {
     $("socials-row").innerHTML = "";
   } else if (config.socials.length === 1) {
@@ -522,7 +521,6 @@ function renderAllEditors() {
 
   renderContribEditorGrid();
 
-  // Socials Repeater
   $("socials-editor-list").innerHTML = config.socials.map((s, i) => `
     <div class="repeater-card">
       <div class="repeater-card-top">
@@ -534,7 +532,6 @@ function renderAllEditors() {
     </div>
   `).join("");
 
-  // Featured Projects Repeater
   $("projects-editor-list").innerHTML = config.featuredProjects.map((p, i) => `
     <div class="repeater-card">
       <div class="repeater-card-top">
@@ -551,7 +548,6 @@ function renderAllEditors() {
     </div>
   `).join("");
 
-  // Archived Projects Repeater
   $("archive-editor-list").innerHTML = config.archivedProjects.map((p, i) => `
     <div class="repeater-card">
       <div class="repeater-card-top">
@@ -568,7 +564,6 @@ function renderAllEditors() {
     </div>
   `).join("");
 
-  // Experience Repeater
   $("exp-editor-list").innerHTML = config.experience.map((e, i) => `
     <div class="repeater-card">
       <div class="repeater-card-top">
@@ -591,7 +586,6 @@ function renderAllEditors() {
     </div>
   `).join("");
 
-  // Testimonials Repeater
   $("testimonials-editor-list").innerHTML = config.testimonials.map((t, i) => `
     <div class="repeater-card">
       <div class="repeater-card-top">
@@ -609,7 +603,6 @@ function renderAllEditors() {
     </div>
   `).join("");
 
-  // Scrapbook Repeater
   $("scrapbook-editor-list").innerHTML = config.scrapbook.map((s, i) => `
     <div class="repeater-card">
       <div class="repeater-card-top">
@@ -770,7 +763,6 @@ function bindEvents() {
 
   $("wall-toggle-btn").addEventListener("click", () => $("wall-drawer").classList.toggle("open"));
 
-  // Click Contribution Square to Inspect Changed Repo & Files
   $("contrib-grid").addEventListener("click", (e) => {
     const cell = e.target.closest(".contrib-cell");
     if (!cell) return;
@@ -778,7 +770,6 @@ function bindEvents() {
     if (info) openContributionModal(info);
   });
 
-  // Full Testimonial Modal
   document.addEventListener("click", (e) => {
     const btn = e.target.closest(".read-note-btn");
     if (!btn) return;
@@ -793,7 +784,6 @@ function bindEvents() {
     if (e.target === $("note-modal")) $("note-modal").classList.remove("open");
   });
 
-  // Secret Keyboard Easter Egg ("67")
   window.addEventListener("keydown", (e) => {
     if (["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
     keyBuffer = (keyBuffer + e.key).slice(-2);
@@ -806,7 +796,6 @@ function bindEvents() {
     }
   });
 
-  // Customizer Open / Close / Password Gate
   $("open-customizer-btn").addEventListener("click", () => {
     updateLockStateUI();
     $("customizer-panel").classList.add("open");
@@ -817,13 +806,21 @@ function bindEvents() {
     $("customizer-panel").classList.remove("open");
   });
 
-  $("customizer-lock-view").addEventListener("submit", (e) => {
+  // Hashed Password + Session-Only JSONBin Key Login
+  $("customizer-lock-view").addEventListener("submit", async (e) => {
     e.preventDefault();
     const entered = $("owner-password-input").value;
-    if (entered === ADMIN_PASSWORD) {
+    const enteredKey = $("owner-jsonbin-key-input")?.value.trim() || "";
+    const enteredHash = await sha256Hex(entered);
+
+    if (enteredHash === ADMIN_PASSWORD_HASH) {
       isUnlocked = true;
       sessionStorage.setItem("portfolio_owner_unlocked", "true");
+      if (enteredKey) {
+        sessionStorage.setItem("portfolio_jsonbin_key", enteredKey);
+      }
       $("owner-password-input").value = "";
+      if ($("owner-jsonbin-key-input")) $("owner-jsonbin-key-input").value = "";
       $("lock-error-msg").textContent = "";
       updateLockStateUI();
       showToast("Editor unlocked 🔓");
@@ -835,11 +832,11 @@ function bindEvents() {
   $("lock-customizer-btn").addEventListener("click", () => {
     isUnlocked = false;
     sessionStorage.removeItem("portfolio_owner_unlocked");
+    sessionStorage.removeItem("portfolio_jsonbin_key");
     updateLockStateUI();
-    showToast("Editor locked 🔒");
+    showToast("Editor & session key locked 🔒");
   });
 
-  // Editor Tabs
   document.querySelectorAll(".editor-tab").forEach(tab => {
     tab.addEventListener("click", () => {
       document.querySelectorAll(".editor-tab").forEach(t => t.classList.remove("active"));
@@ -849,7 +846,6 @@ function bindEvents() {
     });
   });
 
-  // Buttonless Debounced GitHub Username Auto-Sync
   if ($("cfg-github-user")) {
     $("cfg-github-user").addEventListener("input", (e) => {
       if (!isUnlocked) return;
@@ -871,7 +867,6 @@ function bindEvents() {
     });
   }
 
-  // Manual Contribution Grid Cell Clicks (Cycles 0 -> 1 -> 2 -> 3 -> 4 -> 0)
   if ($("contrib-editor-grid")) {
     $("contrib-editor-grid").addEventListener("click", (e) => {
       if (!isUnlocked) return;
@@ -914,7 +909,6 @@ function bindEvents() {
     });
   }
 
-  // Single Profile Field Bindings (guarded by isUnlocked)
   const profileFields = [
     ["cfg-name", "name"],
     ["cfg-role", "role"],
@@ -938,7 +932,6 @@ function bindEvents() {
     });
   });
 
-  // Repeater Live Input Delegation (Socials, Projects, Experience, Testimonials, Scrapbook)
   $("customizer-editor-view").addEventListener("input", (e) => {
     if (!isUnlocked) return;
     const { arr, idx, key } = e.target.dataset;
@@ -948,7 +941,6 @@ function bindEvents() {
     saveConfig();
   });
 
-  // Add Item Buttons
   $("add-social-btn").addEventListener("click", () => {
     if (!isUnlocked) return;
     config.socials.push({ label: "New Platform", url: "https://example.com" });
@@ -1023,7 +1015,6 @@ function bindEvents() {
     renderAllEditors();
   });
 
-  // Delete Repeater Item Delegation
   $("customizer-editor-view").addEventListener("click", (e) => {
     const delBtn = e.target.closest(".delete-item-btn");
     if (!delBtn || !isUnlocked) return;
@@ -1033,7 +1024,6 @@ function bindEvents() {
     renderAllEditors();
   });
 
-  // Publish Globally, Copy Config & Reset
   if ($("publish-global-btn")) {
     $("publish-global-btn").addEventListener("click", publishGlobalConfig);
   }
