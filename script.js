@@ -55,7 +55,7 @@ const DEFAULT_CONFIG = {
       desc: "Health and Social Care Level college course, starter course leading into doing the T Level in Health and Medicine",
       metric: "Placement completed in a Dementia Care Home, allowing me to better understand the needs for those living with dementia to partake in events.",
       year: "2026",
-      url: "https://example.com"
+      url: "https://www.suffolk.ac.uk/"
     }
   ],
   archivedProjects: [],
@@ -117,55 +117,18 @@ async function fetchGithubContributions(username) {
   try {
     const cleanUser = username.trim();
 
-    const [contribRes, eventsRes] = await Promise.all([
+    // Fetch 196-day heatmap AND list of user's public repos in parallel
+    const [contribRes, reposRes] = await Promise.all([
       fetch(`https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(cleanUser)}?y=last`),
-      fetch(`https://api.github.com/users/${encodeURIComponent(cleanUser)}/events/public?per_page=100`)
+      fetch(`https://api.github.com/users/${encodeURIComponent(cleanUser)}/repos?per_page=30&sort=pushed`)
     ]);
 
     if (!contribRes.ok) throw new Error("GitHub user not found");
     const data = await contribRes.json();
 
-    // Map public events & commit SHAs/ranges by YYYY-MM-DD
-    const detailsByDate = {};
-    if (eventsRes.ok) {
-      const events = await eventsRes.json();
-      events.forEach(ev => {
-        const dateKey = ev.created_at.split("T")[0];
-        if (!detailsByDate[dateKey]) {
-          detailsByDate[dateKey] = { notes: [], pushes: [] };
-        }
-
-        const fullRepo = ev.repo.name;
-        const repoName = fullRepo.replace(`${cleanUser}/`, "");
-
-        if (ev.type === "PushEvent") {
-          if (Array.isArray(ev.payload?.commits) && ev.payload.commits.length > 0) {
-            ev.payload.commits.forEach(c => {
-              const msg = c.message.split("\n")[0];
-              detailsByDate[dateKey].notes.push(`• [${repoName}] ${msg}`);
-              detailsByDate[dateKey].pushes.push({
-                fullRepo,
-                repoName,
-                sha: c.sha,
-                message: msg
-              });
-            });
-          } else if (ev.payload?.head) {
-            detailsByDate[dateKey].notes.push(`• [${repoName}] Pushed changes (click to view files)`);
-            detailsByDate[dateKey].pushes.push({
-              fullRepo,
-              repoName,
-              before: ev.payload.before,
-              head: ev.payload.head
-            });
-          }
-        } else if (ev.type === "CreateEvent") {
-          detailsByDate[dateKey].notes.push(`• [${repoName}] Created ${ev.payload.ref_type || "repo"}`);
-        } else if (ev.type === "PullRequestEvent") {
-          detailsByDate[dateKey].notes.push(`• [${repoName}] PR ${ev.payload.action}`);
-        }
-      });
-    }
+    const publicRepos = reposRes.ok
+      ? (await reposRes.json()).filter(r => !r.fork).map(r => r.full_name)
+      : [];
 
     // Last 196 days (28 weeks x 7 days)
     const recentDays = (data.contributions || []).slice(-196);
@@ -176,15 +139,12 @@ async function fetchGithubContributions(username) {
       .concat(recentDays);
 
     config.contributions = padded.map(day => Math.min(4, Math.max(0, Number(day.level) || 0)));
-    config.contributionDetails = padded.map(day => {
-      const entry = detailsByDate[day.date] || { notes: [], pushes: [] };
-      return {
-        date: day.date,
-        count: Number(day.count) || 0,
-        notes: [...new Set(entry.notes)],
-        pushes: entry.pushes
-      };
-    });
+    config.contributionDetails = padded.map(day => ({
+      date: day.date,
+      count: Number(day.count) || 0,
+      owner: cleanUser,
+      repos: publicRepos
+    }));
 
     const totalRecent = padded.reduce((sum, day) => sum + (Number(day.count) || 0), 0);
 
@@ -206,56 +166,85 @@ async function openContributionModal(info) {
   if (!info || !info.date) return;
 
   $("modal-quote").innerHTML = `<strong>${info.date}</strong> · ${info.count} contribution${info.count === 1 ? "" : "s"}`;
-  $("modal-author").innerHTML = `<span style="opacity:0.7;">Fetching changed files from GitHub...</span>`;
+  $("modal-author").innerHTML = `<span style="opacity:0.7;">Searching public commits on ${info.date}...</span>`;
   $("note-modal").classList.add("open");
 
-  const items = info.pushes || info.commits || [];
-  if (items.length === 0) {
-    const fallback = info.notes && info.notes.length > 0
-      ? info.notes.join("<br>")
-      : "No public commit details available for this date (older than 90 days or private repo).";
-    $("modal-author").innerHTML = `<div style="margin-top:8px; line-height:1.6;">${fallback}</div>`;
+  if (info.count === 0) {
+    $("modal-author").innerHTML = `<div style="margin-top:8px; opacity:0.7;">No contributions recorded on this date.</div>`;
     return;
   }
 
-  const pushesToFetch = items.slice(0, 5);
-  const results = await Promise.all(pushesToFetch.map(async (p) => {
-    const key = p.sha ? `${p.fullRepo}@${p.sha}` : `${p.fullRepo}@${p.before}...${p.head}`;
-    if (!commitFilesCache[key]) {
-      try {
-        const isValidBefore = p.before && !/^0+$/.test(p.before);
-        const endpoint = p.sha
-          ? `https://api.github.com/repos/${p.fullRepo}/commits/${p.sha}`
-          : isValidBefore
-            ? `https://api.github.com/repos/${p.fullRepo}/compare/${p.before}...${p.head}`
-            : `https://api.github.com/repos/${p.fullRepo}/commits/${p.head}`;
+  const owner = info.owner || config.githubUsername || "ZachC-1";
+  const cacheKey = `date@${owner}@${info.date}`;
 
-        const res = await fetch(endpoint);
-        if (res.ok) {
-          const data = await res.json();
-          const messages = Array.isArray(data.commits) && data.commits.length > 0
-            ? data.commits.map(c => c.commit.message.split("\n")[0]).join(" · ")
-            : (data.commit?.message?.split("\n")[0] || p.message || "Updated files");
+  if (!commitFilesCache[cacheKey]) {
+    try {
+      // Pad +/- 1 day window to catch midnight UTC vs UK local time differences
+      const base = new Date(`${info.date}T00:00:00Z`);
+      const since = new Date(base.getTime() - 6 * 3600 * 1000).toISOString();
+      const until = new Date(base.getTime() + 30 * 3600 * 1000).toISOString();
 
-          commitFilesCache[key] = {
-            message: messages,
-            files: (data.files || []).map(f => ({
+      let repos = Array.isArray(info.repos) ? info.repos : [];
+      if (repos.length === 0 && owner) {
+        const rRes = await fetch(`https://api.github.com/users/${encodeURIComponent(owner)}/repos?per_page=20&sort=pushed`);
+        if (rRes.ok) {
+          repos = (await rRes.json()).filter(r => !r.fork).map(r => r.full_name);
+        }
+      }
+
+      // Query commits on that date across up to 8 most recently pushed repos
+      const repoCommits = await Promise.all(repos.slice(0, 8).map(async (fullRepo) => {
+        try {
+          const cRes = await fetch(`https://api.github.com/repos/${fullRepo}/commits?since=${since}&until=${until}&per_page=10`);
+          if (!cRes.ok) return [];
+          const list = await cRes.json();
+          return list
+            .filter(c => (c.commit?.author?.date || "").startsWith(info.date) || (c.commit?.committer?.date || "").startsWith(info.date))
+            .map(c => ({
+              fullRepo,
+              repoName: fullRepo.split("/")[1],
+              sha: c.sha,
+              message: c.commit.message.split("\n")[0]
+            }));
+        } catch {
+          return [];
+        }
+      }));
+
+      const matchedCommits = repoCommits.flat().slice(0, 6);
+
+      // Fetch exact modified files for each matched commit
+      const detailed = await Promise.all(matchedCommits.map(async (c) => {
+        try {
+          const fRes = await fetch(`https://api.github.com/repos/${c.fullRepo}/commits/${c.sha}`);
+          if (!fRes.ok) return { ...c, files: [] };
+          const fData = await fRes.json();
+          return {
+            ...c,
+            files: (fData.files || []).map(f => ({
               filename: f.filename,
               additions: f.additions,
               deletions: f.deletions
             }))
           };
-        } else {
-          commitFilesCache[key] = { message: p.message || "Commit details unavailable", files: [] };
+        } catch {
+          return { ...c, files: [] };
         }
-      } catch {
-        commitFilesCache[key] = { message: p.message || "Error fetching files", files: [] };
-      }
-    }
-    return { ...p, ...commitFilesCache[key] };
-  }));
+      }));
 
-  const html = results.map(r => {
+      commitFilesCache[cacheKey] = detailed;
+    } catch {
+      commitFilesCache[cacheKey] = [];
+    }
+  }
+
+  const results = commitFilesCache[cacheKey];
+  if (!results || results.length === 0) {
+    $("modal-author").innerHTML = `<div style="margin-top:8px; line-height:1.6;">No public commits found on ${info.date} (may be a private repo or GitHub API rate limit).</div>`;
+    return;
+  }
+
+  $("modal-author").innerHTML = results.map(r => {
     const filesList = r.files.length > 0
       ? r.files.map(f => `
           <div style="font-family:'JetBrains Mono',monospace; font-size:12px; padding:2px 0 2px 10px;">
@@ -273,8 +262,6 @@ async function openContributionModal(info) {
       </div>
     `;
   }).join("");
-
-  $("modal-author").innerHTML = html;
 }
 
 // ============================================================
@@ -367,8 +354,8 @@ function renderContributionGrid() {
     if (info && info.date) {
       hasDetails = true;
       tooltip = `${info.date}: ${info.count} contribution${info.count === 1 ? "" : "s"}`;
-      if (info.notes && info.notes.length > 0) {
-        tooltip += `\n${info.notes.slice(0, 4).join("\n")}\n(Click to inspect files)`;
+      if (info.count > 0) {
+        tooltip += `\n(Click to inspect changed repo & files)`;
       }
     }
 
