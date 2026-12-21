@@ -636,7 +636,7 @@ function updateClock() {
 const quips = [
   "yo i was sleeping!!",
   "+100 aura for poking",
-  "go ship something!",
+  "go awayy!",
   "ipswich calling ☕",
   "stop poking me lol",
   "locked in 24/7"
