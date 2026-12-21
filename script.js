@@ -46,7 +46,7 @@ const DEFAULT_CONFIG = {
   contribSummaryText: "",
   bioHTML: `I'm just a 17 year old trying to eventually make it to being a paramedic <span class="aura-badge">+1000 aura</span> I've been coding since I was 6, since I was 12 I've been learning to go into healthcare. <span class="aura-badge">Peak.</span>`,
   ctaHeadline: "Building something? Let's talk.",
-  calLink: "https://cal.com",
+  calLink: "https://cal.com/zach-chapman",
   email: "zack_c1@icloud.com",
   socials: [
     { label: "Instagram", url: "https://instagram.com/zackc1_" },
