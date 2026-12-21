@@ -735,7 +735,17 @@ const quips = [
   "go ship something!",
   "ipswich calling ☕",
   "stop poking me lol",
-  "locked in 24/7"
+  "locked in 24/7",
+  "i'm awake now",
+  "poke me again, i dare you",
+  "i'm not a morning person",
+  "i'm not a night owl either",
+  "i'm just a sticker",
+  "poke me, get aura",
+  "i'm a sticker, not a bot",
+  "poke me, get aura points",
+  "i'm not a bot, i'm a sticker"
+
 ];
 
 function pokeSticker() {
