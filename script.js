@@ -1054,3 +1054,5 @@ loadGlobalConfig();
 updateClock();
 setInterval(updateClock, 15000);
 setupDrawingWall();
+bindEvents();
+updateLockStateUI();
