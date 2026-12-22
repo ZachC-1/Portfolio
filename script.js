@@ -427,15 +427,15 @@ async function loadGlobalConfig() {
         const remoteData = await res.json();
         if (remoteData && remoteData.name) {
           const preservedDrawings = Array.isArray(config.wallDrawings) ? config.wallDrawings : [];
-          config = { ...structuredClone(DEFAULT_CONFIG), ...remoteData };
+          // Strip wallDrawings from main profile bin so it never overwrites the wall bin
+          const { wallDrawings: _ignored, ...cleanRemote } = remoteData;
+          config = { ...structuredClone(DEFAULT_CONFIG), ...cleanRemote, wallDrawings: preservedDrawings };
+
           if (!Array.isArray(config.contributions) || config.contributions.length !== 196) {
             config.contributions = generateSeedContributions();
           }
           if (!Array.isArray(config.contributionDetails)) {
             config.contributionDetails = [];
-          }
-          if (!Array.isArray(config.wallDrawings) || config.wallDrawings.length === 0) {
-            config.wallDrawings = preservedDrawings;
           }
           localStorage.setItem("custom_portfolio_cfg", JSON.stringify(config));
         }
@@ -447,7 +447,7 @@ async function loadGlobalConfig() {
 
   renderPortfolio();
   fetchDiscordPresence();
-  loadWallDrawings();
+  await loadWallDrawings();
 
   if (config.autoSyncGithub && config.githubUsername) {
     await fetchGithubContributions(config.githubUsername);
