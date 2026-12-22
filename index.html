@@ -148,27 +148,43 @@
         <button class="wall-toggle-btn" id="wall-toggle-btn">or draw on my wall ✎</button>
         <div class="wall-drawer" id="wall-drawer">
           <div class="wall-toolbar">
-            <div class="swatch-group" id="swatch-group">
-              <button class="swatch active" data-color="#18181B" style="background:#18181B;" aria-label="Black ink"></button>
-              <button class="swatch" data-color="#16A34A" style="background:#16A34A;" aria-label="Green ink"></button>
-              <button class="swatch" data-color="#EF4444" style="background:#EF4444;" aria-label="Red ink"></button>
-              <button class="swatch" data-color="#2563EB" style="background:#2563EB;" aria-label="Blue ink"></button>
-              <button class="swatch" data-color="#F59E0B" style="background:#F59E0B;" aria-label="Amber ink"></button>
+            <div class="wall-tools-left">
+              <!-- COLOR SWATCHES + FULL RGB/HEX PICKER -->
+              <div class="swatch-group" id="swatch-group">
+                <button type="button" class="swatch active" data-color="#18181B" style="background:#18181B;" aria-label="Black ink"></button>
+                <button type="button" class="swatch" data-color="#16A34A" style="background:#16A34A;" aria-label="Green ink"></button>
+                <button type="button" class="swatch" data-color="#EF4444" style="background:#EF4444;" aria-label="Red ink"></button>
+                <button type="button" class="swatch" data-color="#2563EB" style="background:#2563EB;" aria-label="Blue ink"></button>
+                <button type="button" class="swatch" data-color="#F59E0B" style="background:#F59E0B;" aria-label="Amber ink"></button>
+                <label class="color-picker-btn" id="wall-color-picker-label" title="Custom RGB / Hex color">
+                  <input type="color" id="wall-color-picker" value="#9333EA" aria-label="Custom RGB or Hex ink color" />
+                </label>
+              </div>
+
+              <!-- BRUSH SIZE SELECTOR -->
+              <div class="brush-group" id="brush-group" role="group" aria-label="Brush size">
+                <button type="button" class="brush-btn" data-size="2" title="Fine (2px)"><span style="width:4px; height:4px;"></span></button>
+                <button type="button" class="brush-btn active" data-size="4" title="Medium (4px)"><span style="width:7px; height:7px;"></span></button>
+                <button type="button" class="brush-btn" data-size="8" title="Thick (8px)"><span style="width:11px; height:11px;"></span></button>
+                <button type="button" class="brush-btn" data-size="14" title="Marker (14px)"><span style="width:15px; height:15px;"></span></button>
+              </div>
             </div>
+
             <div class="wall-actions">
               <input type="text" id="wall-author-input" class="wall-author-input" placeholder="your name (optional)" maxlength="24" />
-              <button class="wall-action-btn wall-stick-btn" id="wall-stick-btn">stick to wall 📌</button>
-              <button class="wall-action-btn" id="wall-clear-btn">clear</button>
-              <button class="wall-action-btn" id="wall-save-btn">save png</button>
+              <button type="button" class="wall-action-btn wall-stick-btn" id="wall-stick-btn">stick to wall 📌</button>
+              <button type="button" class="wall-action-btn" id="wall-clear-btn">clear</button>
+              <button type="button" class="wall-action-btn" id="wall-save-btn">save png</button>
             </div>
           </div>
-          <canvas id="graffiti-canvas" width="660" height="220"></canvas>
+          <canvas id="graffiti-canvas" width="660" height="340"></canvas>
         </div>
 
         <!-- SAVED WALL DRAWINGS GALLERY -->
         <div class="wall-gallery-section" id="wall-gallery-section" style="display:none;">
           <div class="wall-gallery-header">
             <span>pinned to the wall (<span id="wall-gallery-count">0</span>)</span>
+            <span style="font-weight:400; opacity:0.75;">click any sketch to zoom 🔍</span>
           </div>
           <div class="wall-gallery-grid" id="wall-gallery-grid"></div>
         </div>
@@ -184,7 +200,7 @@
     </footer>
   </main>
 
-  <!-- NOTE MODAL -->
+  <!-- NOTE & SKETCH LIGHTBOX MODAL -->
   <div class="modal-backdrop" id="note-modal">
     <div class="modal-card">
       <button class="modal-close" id="modal-close-btn">✕</button>

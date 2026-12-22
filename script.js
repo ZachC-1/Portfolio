@@ -427,7 +427,6 @@ async function loadGlobalConfig() {
         const remoteData = await res.json();
         if (remoteData && remoteData.name) {
           const preservedDrawings = Array.isArray(config.wallDrawings) ? config.wallDrawings : [];
-          // Strip wallDrawings from main profile bin so it never overwrites the wall bin
           const { wallDrawings: _ignored, ...cleanRemote } = remoteData;
           config = { ...structuredClone(DEFAULT_CONFIG), ...cleanRemote, wallDrawings: preservedDrawings };
 
@@ -474,7 +473,6 @@ async function publishGlobalConfig() {
     ? { "X-Master-Key": sessionKey }
     : { "X-Access-Key": sessionKey };
 
-  // Exclude wallDrawings from main profile bin since Worker manages the dedicated wall bin
   const { wallDrawings, ...profilePayload } = config;
 
   try {
@@ -516,7 +514,7 @@ function renderWallGallery() {
   countEl.textContent = drawings.length;
 
   grid.innerHTML = drawings.map((item, idx) => `
-    <div class="wall-sticker-card">
+    <div class="wall-sticker-card" data-wall-zoom="${idx}" title="Click to enlarge sketch">
       ${isUnlocked ? `<button type="button" class="wall-sticker-del" data-wall-del="${idx}" title="Remove drawing">✕</button>` : ""}
       <img class="wall-sticker-img" src="${item.image}" alt="Wall sketch by ${escapeHTML(item.author || "visitor")}" />
       <div class="wall-sticker-meta">
@@ -525,6 +523,23 @@ function renderWallGallery() {
       </div>
     </div>
   `).join("");
+}
+
+function openWallSketchModal(item) {
+  if (!item) return;
+  const authorName = escapeHTML(item.author || "anon");
+  const dateText = escapeHTML(item.date || "");
+
+  $("modal-quote").innerHTML = `
+    <div class="sketch-lightbox-frame">
+      <img class="sketch-lightbox-img" src="${item.image}" alt="Wall sketch by ${authorName}" />
+    </div>
+  `;
+  $("modal-author").innerHTML = `
+    <span>drawn by <strong>${authorName}</strong>${dateText ? ` · ${dateText}` : ""}</span>
+    <a href="${item.image}" download="wall-sketch-${authorName}.png" class="wall-action-btn" style="text-decoration:none;">download png ↓</a>
+  `;
+  $("note-modal").classList.add("open");
 }
 
 function renderContributionGrid() {
@@ -842,9 +857,7 @@ const quips = [
   "poke me, get aura points",
   "i'm not a bot, i'm a sticker",
   "OOOH A SQUIREL!! SYRILLLLL!"
-
 ];
-
 
 function pokeSticker() {
   auraPoints += 100;
@@ -881,8 +894,9 @@ function setupDrawingWall() {
   let drawing = false;
   let hasDrawn = false;
   let strokeColor = "#18181B";
+  let brushSize = 4;
 
-  ctx.lineWidth = 3.5;
+  ctx.lineWidth = brushSize;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
@@ -902,6 +916,10 @@ function setupDrawingWall() {
     const pos = getPos(e);
     ctx.beginPath();
     ctx.moveTo(pos.x, pos.y);
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = brushSize;
+    ctx.lineTo(pos.x + 0.1, pos.y + 0.1);
+    ctx.stroke();
   }
 
   function moveDraw(e) {
@@ -909,6 +927,7 @@ function setupDrawingWall() {
     e.preventDefault();
     const pos = getPos(e);
     ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = brushSize;
     ctx.lineTo(pos.x, pos.y);
     ctx.stroke();
   }
@@ -922,11 +941,34 @@ function setupDrawingWall() {
   canvas.addEventListener("touchmove", moveDraw, { passive: false });
   canvas.addEventListener("touchend", endDraw);
 
+  // Preset Color Swatches
   document.querySelectorAll(".swatch").forEach(btn => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".swatch").forEach(s => s.classList.remove("active"));
+      if ($("wall-color-picker-label")) $("wall-color-picker-label").classList.remove("active");
       btn.classList.add("active");
       strokeColor = btn.dataset.color;
+    });
+  });
+
+  // Custom RGB / Hex Color Picker
+  const colorPicker = $("wall-color-picker");
+  const colorPickerLabel = $("wall-color-picker-label");
+  if (colorPicker && colorPickerLabel) {
+    colorPicker.addEventListener("input", (e) => {
+      document.querySelectorAll(".swatch").forEach(s => s.classList.remove("active"));
+      colorPickerLabel.classList.add("active");
+      colorPickerLabel.style.background = e.target.value;
+      strokeColor = e.target.value;
+    });
+  }
+
+  // Brush Size Buttons
+  document.querySelectorAll(".brush-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".brush-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      brushSize = Number(btn.dataset.size) || 4;
     });
   });
 
@@ -956,8 +998,8 @@ function setupDrawingWall() {
     stickBtn.disabled = true;
 
     const thumb = document.createElement("canvas");
-    thumb.width = 330;
-    thumb.height = 110;
+    thumb.width = 480;
+    thumb.height = 247;
     thumb.getContext("2d").drawImage(canvas, 0, 0, thumb.width, thumb.height);
     const dataUrl = thumb.toDataURL("image/png");
 
@@ -1016,28 +1058,38 @@ function bindEvents() {
 
   $("wall-toggle-btn").addEventListener("click", () => $("wall-drawer").classList.toggle("open"));
 
-  // Delete a pinned wall drawing (when unlocked as owner)
+  // Click a pinned wall sticker to enlarge it, or click ✕ (when unlocked) to delete it
   $("wall-gallery-grid").addEventListener("click", async (e) => {
     const delBtn = e.target.closest(".wall-sticker-del");
-    if (!delBtn || !isUnlocked) return;
-    const idx = Number(delBtn.dataset.wallDel);
-    config.wallDrawings.splice(idx, 1);
-    saveConfig();
+    if (delBtn) {
+      e.stopPropagation();
+      if (!isUnlocked) return;
+      const idx = Number(delBtn.dataset.wallDel);
+      config.wallDrawings.splice(idx, 1);
+      saveConfig();
 
-    const sessionKey = sessionStorage.getItem("portfolio_jsonbin_key") || "";
-    if (WALL_PROXY_URL && sessionKey) {
-      try {
-        await fetch(WALL_PROXY_URL, {
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json",
-            "X-Owner-Key": sessionKey
-          },
-          body: JSON.stringify({ wallDrawings: config.wallDrawings })
-        });
-      } catch {}
+      const sessionKey = sessionStorage.getItem("portfolio_jsonbin_key") || "";
+      if (WALL_PROXY_URL && sessionKey) {
+        try {
+          await fetch(WALL_PROXY_URL, {
+            method: "DELETE",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Owner-Key": sessionKey
+            },
+            body: JSON.stringify({ wallDrawings: config.wallDrawings })
+          });
+        } catch {}
+      }
+      showToast("Removed drawing from wall");
+      return;
     }
-    showToast("Removed drawing from wall");
+
+    const card = e.target.closest(".wall-sticker-card");
+    if (!card) return;
+    const zoomIdx = Number(card.dataset.wallZoom);
+    const item = (config.wallDrawings || [])[zoomIdx];
+    if (item) openWallSketchModal(item);
   });
 
   $("contrib-grid").addEventListener("click", (e) => {
@@ -1062,6 +1114,7 @@ function bindEvents() {
   });
 
   window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") $("note-modal").classList.remove("open");
     if (["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
     keyBuffer = (keyBuffer + e.key).slice(-2);
     if (keyBuffer === "67") {
@@ -1345,7 +1398,7 @@ function bindEvents() {
     localStorage.removeItem("custom_portfolio_cfg");
     renderPortfolio();
     fetchDiscordPresence();
-    loadWallDrawings();
+    await loadWallDrawings();
     await fetchGithubContributions(config.githubUsername);
     renderAllEditors();
     updateClock();
