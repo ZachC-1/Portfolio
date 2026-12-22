@@ -64,14 +64,6 @@ const DEFAULT_CONFIG = {
       metric: "Placement completed in a Dementia Care Home, allowing me to better understand the needs for those living with dementia to partake in events.",
       year: "2026",
       url: "https://www.suffolk.ac.uk/"
-    },
-    {
-      title: "Government Tarrif Tracker Web App",
-      desc: "Web app built for tracking the quota usage on the UK Government Tarrif Tracker API, allowing users to see how much quota is left.",
-      metric: "Built using html, css and javascript, using the api to fetch the data and display it in a user friendly way, this was built as a demo for a family member to present for their company.",
-      year: "2026",
-      url: "https://github.com/ZachC-1/government-tariff-tracker"
-
     }
   ],
   archivedProjects: [],
@@ -898,6 +890,7 @@ function pokeSticker() {
 
 function setupDrawingWall() {
   const canvas = $("graffiti-canvas");
+  if (!canvas) return;
   const ctx = canvas.getContext("2d");
   let drawing = false;
   let hasDrawn = false;
@@ -1038,6 +1031,299 @@ function setupDrawingWall() {
 }
 
 // ============================================================
+// FALLING PARTICLE SANDBOX (SAND, WATER, WOOD, FIRE, PLANT)
+// ============================================================
+function setupParticleSandbox() {
+  const canvas = $("sandbox-canvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+
+  const W = canvas.width;   // 160
+  const H = canvas.height;  // 84
+  // Elements: 0=Empty, 1=Sand, 2=Water, 3=Wood, 4=Fire, 5=Plant, 6=Steam
+  const grid = new Uint8Array(W * H);
+  const colorVar = new Uint8Array(W * H);
+  const updated = new Uint8Array(W * H);
+
+  let currentElem = 1;
+  let brushRadius = 2;
+  let isPouring = false;
+  let pointerPos = { x: 0, y: 0 };
+
+  const PALETTE = {
+    0: [15, 15, 18],
+    1: [234, 179, 8],   // Sand
+    2: [59, 130, 246],  // Water
+    3: [120, 53, 15],   // Wood
+    4: [239, 68, 68],   // Fire
+    5: [34, 197, 94],   // Plant
+    6: [203, 213, 225]  // Steam
+  };
+
+  function idx(x, y) {
+    return y * W + x;
+  }
+
+  function inBounds(x, y) {
+    return x >= 0 && x < W && y >= 0 && y < H;
+  }
+
+  function setCell(x, y, type) {
+    if (!inBounds(x, y)) return;
+    const i = idx(x, y);
+    grid[i] = type;
+    colorVar[i] = Math.floor(Math.random() * 28);
+  }
+
+  // Seed a cute initial sand dune + tiny wood pond so it looks alive on first open
+  for (let x = 24; x < 68; x++) {
+    const height = Math.floor(14 * Math.sin(((x - 24) / 44) * Math.PI));
+    for (let h = 0; h < height; h++) {
+      setCell(x, H - 1 - h, 1);
+    }
+  }
+  for (let x = 86; x < 134; x++) {
+    setCell(x, H - 1, 3);
+    if (x === 86 || x === 133) {
+      for (let h = 1; h < 9; h++) setCell(x, H - 1 - h, 3);
+    } else {
+      for (let h = 1; h < 6; h++) setCell(x, H - 1 - h, 2);
+    }
+  }
+
+  function pourAt(cx, cy) {
+    for (let dy = -brushRadius; dy <= brushRadius; dy++) {
+      for (let dx = -brushRadius; dx <= brushRadius; dx++) {
+        if (dx * dx + dy * dy > brushRadius * brushRadius) continue;
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (!inBounds(nx, ny)) continue;
+        if (currentElem !== 3 && currentElem !== 0 && Math.random() < 0.35) continue;
+        const existing = grid[idx(nx, ny)];
+        if (currentElem === 0 || existing === 0 || (currentElem === 4 && existing === 5)) {
+          setCell(nx, ny, currentElem);
+        }
+      }
+    }
+  }
+
+  function updatePointer(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    pointerPos = {
+      x: Math.floor(((clientX - rect.left) / rect.width) * W),
+      y: Math.floor(((clientY - rect.top) / rect.height) * H)
+    };
+  }
+
+  canvas.addEventListener("mousedown", (e) => {
+    isPouring = true;
+    updatePointer(e);
+    pourAt(pointerPos.x, pointerPos.y);
+  });
+  canvas.addEventListener("mousemove", (e) => {
+    updatePointer(e);
+    if (isPouring) pourAt(pointerPos.x, pointerPos.y);
+  });
+  window.addEventListener("mouseup", () => { isPouring = false; });
+
+  canvas.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    isPouring = true;
+    updatePointer(e);
+    pourAt(pointerPos.x, pointerPos.y);
+  }, { passive: false });
+  canvas.addEventListener("touchmove", (e) => {
+    e.preventDefault();
+    updatePointer(e);
+    if (isPouring) pourAt(pointerPos.x, pointerPos.y);
+  }, { passive: false });
+  canvas.addEventListener("touchend", () => { isPouring = false; });
+
+  // Toolbar controls
+  document.querySelectorAll(".elem-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".elem-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentElem = Number(btn.dataset.elem);
+    });
+  });
+
+  const brushSizes = [
+    { r: 1, label: "brush: 1px" },
+    { r: 2, label: "brush: 3px" },
+    { r: 4, label: "brush: 7px" }
+  ];
+  let brushIdx = 1;
+  $("sandbox-brush-btn")?.addEventListener("click", () => {
+    brushIdx = (brushIdx + 1) % brushSizes.length;
+    brushRadius = brushSizes[brushIdx].r;
+    $("sandbox-brush-btn").textContent = brushSizes[brushIdx].label;
+  });
+
+  $("sandbox-clear-btn")?.addEventListener("click", () => {
+    grid.fill(0);
+  });
+
+  function swap(i1, i2) {
+    const tmpG = grid[i1];
+    const tmpC = colorVar[i1];
+    grid[i1] = grid[i2];
+    colorVar[i1] = colorVar[i2];
+    grid[i2] = tmpG;
+    colorVar[i2] = tmpC;
+    updated[i1] = 1;
+    updated[i2] = 1;
+  }
+
+  function stepPhysics() {
+    if (isPouring) pourAt(pointerPos.x, pointerPos.y);
+    updated.fill(0);
+
+    for (let y = H - 1; y >= 0; y--) {
+      const leftToRight = Math.random() < 0.5;
+      for (let step = 0; step < W; step++) {
+        const x = leftToRight ? step : W - 1 - step;
+        const i = idx(x, y);
+        if (updated[i]) continue;
+        const el = grid[i];
+        if (el === 0 || el === 3) continue;
+
+        // 1. SAND: falls down, slides diagonally, sinks in water
+        if (el === 1) {
+          if (y + 1 < H) {
+            const below = idx(x, y + 1);
+            if (grid[below] === 0 || grid[below] === 2) {
+              swap(i, below);
+              continue;
+            }
+            const dir = Math.random() < 0.5 ? -1 : 1;
+            for (const d of [dir, -dir]) {
+              if (inBounds(x + d, y + 1)) {
+                const diag = idx(x + d, y + 1);
+                if (grid[diag] === 0 || grid[diag] === 2) {
+                  swap(i, diag);
+                  break;
+                }
+              }
+            }
+          }
+        }
+
+        // 2. WATER: falls down, slides diagonally, spreads horizontally
+        else if (el === 2) {
+          if (y + 1 < H) {
+            const below = idx(x, y + 1);
+            if (grid[below] === 0 || grid[below] === 6) {
+              swap(i, below);
+              continue;
+            }
+            const dir = Math.random() < 0.5 ? -1 : 1;
+            let moved = false;
+            for (const d of [dir, -dir]) {
+              if (inBounds(x + d, y + 1) && grid[idx(x + d, y + 1)] === 0) {
+                swap(i, idx(x + d, y + 1));
+                moved = true;
+                break;
+              }
+            }
+            if (moved) continue;
+          }
+          const dir = Math.random() < 0.5 ? -1 : 1;
+          for (const d of [dir, -dir]) {
+            if (inBounds(x + d, y) && grid[idx(x + d, y)] === 0) {
+              swap(i, idx(x + d, y));
+              break;
+            }
+          }
+        }
+
+        // 4. FIRE: flickers up, burns wood/plant, boils water into steam
+        else if (el === 4) {
+          if (Math.random() < 0.08) {
+            grid[i] = 0;
+            continue;
+          }
+          const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+          for (const [dx, dy] of dirs) {
+            if (!inBounds(x + dx, y + dy)) continue;
+            const ni = idx(x + dx, y + dy);
+            if (grid[ni] === 2) {
+              grid[i] = 6;
+              grid[ni] = 0;
+              break;
+            }
+            if ((grid[ni] === 3 || grid[ni] === 5) && Math.random() < 0.06) {
+              grid[ni] = 4;
+            }
+          }
+          if (grid[i] !== 4) continue;
+
+          const drift = Math.floor(Math.random() * 3) - 1;
+          if (inBounds(x + drift, y - 1) && grid[idx(x + drift, y - 1)] === 0) {
+            swap(i, idx(x + drift, y - 1));
+          }
+        }
+
+        // 5. PLANT: absorbs adjacent water to grow organically
+        else if (el === 5) {
+          const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+          for (const [dx, dy] of dirs) {
+            if (!inBounds(x + dx, y + dy)) continue;
+            const ni = idx(x + dx, y + dy);
+            if (grid[ni] === 2 && Math.random() < 0.18) {
+              setCell(x + dx, y + dy, 5);
+            }
+          }
+        }
+
+        // 6. STEAM: rises and dissipates near the top
+        else if (el === 6) {
+          if (y === 0 || Math.random() < 0.03) {
+            grid[i] = 0;
+            continue;
+          }
+          const drift = Math.floor(Math.random() * 3) - 1;
+          if (inBounds(x + drift, y - 1) && grid[idx(x + drift, y - 1)] === 0) {
+            swap(i, idx(x + drift, y - 1));
+          }
+        }
+      }
+    }
+  }
+
+  const imgData = ctx.createImageData(W, H);
+  const pixels = imgData.data;
+
+  function renderSandbox() {
+    for (let i = 0; i < W * H; i++) {
+      const el = grid[i];
+      const base = PALETTE[el] || PALETTE[0];
+      const v = el === 0 ? 0 : colorVar[i] - 14;
+      const flicker = el === 4 ? Math.floor(Math.random() * 45) : 0;
+      const p = i * 4;
+      pixels[p] = Math.min(255, Math.max(0, base[0] + v + flicker));
+      pixels[p + 1] = Math.min(255, Math.max(0, base[1] + v + Math.floor(flicker * 0.6)));
+      pixels[p + 2] = Math.min(255, Math.max(0, base[2] + v));
+      pixels[p + 3] = 255;
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
+
+  function loop() {
+    const drawer = $("sandbox-drawer");
+    if (drawer && drawer.classList.contains("open")) {
+      stepPhysics();
+      renderSandbox();
+    }
+    requestAnimationFrame(loop);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+// ============================================================
 // EVENT BINDINGS
 // ============================================================
 function bindEvents() {
@@ -1064,7 +1350,30 @@ function bindEvents() {
     showToast(`Copied ${config.email}`);
   });
 
-  $("wall-toggle-btn").addEventListener("click", () => $("wall-drawer").classList.toggle("open"));
+  // Creative Corner Toggles (Drawing Wall & Particle Sandbox)
+  function toggleCreativeDrawer(drawerId) {
+    const pairs = [
+      { drawer: $("wall-drawer"), btn: $("wall-toggle-btn") },
+      { drawer: $("sandbox-drawer"), btn: $("sandbox-toggle-btn") }
+    ];
+
+    pairs.forEach(({ drawer, btn }) => {
+      if (!drawer || !btn) return;
+      const isTarget = drawer.id === drawerId;
+      const willOpen = isTarget ? !drawer.classList.contains("open") : false;
+      drawer.classList.toggle("open", willOpen);
+      btn.classList.toggle("active", willOpen);
+      btn.setAttribute("aria-expanded", String(willOpen));
+    });
+  }
+
+  $("wall-toggle-btn")?.addEventListener("click", () => {
+    toggleCreativeDrawer("wall-drawer");
+  });
+
+  $("sandbox-toggle-btn")?.addEventListener("click", () => {
+    toggleCreativeDrawer("sandbox-drawer");
+  });
 
   // Click a pinned wall sticker to enlarge it, or click ✕ (when unlocked) to delete it
   $("wall-gallery-grid").addEventListener("click", async (e) => {
@@ -1423,5 +1732,6 @@ updateClock();
 setInterval(updateClock, 15000);
 setInterval(fetchDiscordPresence, 30000);
 setupDrawingWall();
+setupParticleSandbox();
 bindEvents();
 updateLockStateUI();

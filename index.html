@@ -144,9 +144,19 @@
       </p>
       <p class="socials-row" id="socials-row"></p>
 
-      <div>
-        <button class="wall-toggle-btn" id="wall-toggle-btn">or draw on my wall ✎</button>
-        <div class="wall-drawer" id="wall-drawer">
+      <!-- CREATIVE CORNER (TOGGLEABLE DRAWING WALL & PARTICLE SANDBOX) -->
+      <div class="creative-corner" id="creative-corner">
+        <div class="creative-triggers">
+          <button type="button" class="creative-toggle-btn" id="wall-toggle-btn" aria-expanded="false">
+            draw on my wall ✎
+          </button>
+          <button type="button" class="creative-toggle-btn" id="sandbox-toggle-btn" aria-expanded="false">
+            play with particles ⏳
+          </button>
+        </div>
+
+        <!-- DRAWER 1: GRAFFITI DRAWING WALL -->
+        <div class="creative-drawer" id="wall-drawer">
           <div class="wall-toolbar">
             <div class="wall-tools-left">
               <!-- COLOR SWATCHES + FULL RGB/HEX PICKER -->
@@ -178,6 +188,31 @@
             </div>
           </div>
           <canvas id="graffiti-canvas" width="660" height="340"></canvas>
+        </div>
+
+        <!-- DRAWER 2: FALLING PARTICLE SANDBOX -->
+        <div class="creative-drawer" id="sandbox-drawer">
+          <div class="sandbox-header">
+            <div>
+              <span class="sandbox-title">particle sandbox ⏳</span>
+              <span class="sandbox-sub">build a dam, grow plants, or burn it down</span>
+            </div>
+            <div class="sandbox-controls">
+              <div class="sandbox-elements" id="sandbox-elements" role="group" aria-label="Particle element">
+                <button type="button" class="elem-btn active" data-elem="1" style="--el-color:#EAB308;">sand</button>
+                <button type="button" class="elem-btn" data-elem="2" style="--el-color:#3B82F6;">water</button>
+                <button type="button" class="elem-btn" data-elem="3" style="--el-color:#854D0E;">wood</button>
+                <button type="button" class="elem-btn" data-elem="4" style="--el-color:#EF4444;">fire</button>
+                <button type="button" class="elem-btn" data-elem="5" style="--el-color:#22C55E;">plant</button>
+                <button type="button" class="elem-btn" data-elem="0" style="--el-color:#71717A;">erase</button>
+              </div>
+              <div class="sandbox-actions">
+                <button type="button" class="wall-action-btn" id="sandbox-brush-btn" title="Cycle brush size">brush: 3px</button>
+                <button type="button" class="wall-action-btn" id="sandbox-clear-btn">clear</button>
+              </div>
+            </div>
+          </div>
+          <canvas id="sandbox-canvas" width="160" height="84"></canvas>
         </div>
 
         <!-- SAVED WALL DRAWINGS GALLERY -->

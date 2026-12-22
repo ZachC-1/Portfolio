@@ -884,7 +884,7 @@ section {
 }
 
 /* ============================================================
-   FOOTER, INTERACTIVE GRAFFITI WALL & PINNED STICKER GALLERY
+   FOOTER & CREATIVE CORNER (DRAWING WALL + PARTICLE SANDBOX)
    ============================================================ */
 .footer-section {
   margin-top: 64px;
@@ -924,7 +924,18 @@ section {
   margin-bottom: 18px;
 }
 
-.wall-toggle-btn {
+.creative-corner {
+  margin-top: 6px;
+}
+
+.creative-triggers {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.creative-toggle-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -932,7 +943,7 @@ section {
   border: 1.5px solid var(--border-strong);
   box-shadow: 2px 2px 0 var(--border-strong);
   border-radius: 99px;
-  padding: 4px 14px;
+  padding: 4px 15px;
   font-family: var(--font-hand);
   font-size: 21px;
   font-weight: 700;
@@ -941,13 +952,20 @@ section {
   transition: all 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.wall-toggle-btn:hover {
+.creative-toggle-btn:hover {
   transform: translate(-1px, -1px) rotate(-1deg);
   box-shadow: var(--shadow-brutal);
   color: var(--accent);
 }
 
-.wall-drawer {
+.creative-toggle-btn.active {
+  background: var(--accent);
+  color: #FFFFFF;
+  transform: translate(-1px, -1px);
+  box-shadow: var(--shadow-brutal);
+}
+
+.creative-drawer {
   display: none;
   margin-top: 16px;
   background: var(--surface);
@@ -963,7 +981,7 @@ section {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-.wall-drawer.open {
+.creative-drawer.open {
   display: block;
 }
 
@@ -1161,6 +1179,102 @@ section {
   cursor: crosshair;
   touch-action: none;
   display: block;
+}
+
+/* PARTICLE SANDBOX INSIDE CREATIVE DRAWER */
+.sandbox-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.sandbox-title {
+  font-family: var(--font-hand);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text);
+  margin-right: 8px;
+}
+
+.sandbox-sub {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.sandbox-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sandbox-elements {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  background: var(--surface-alt);
+  padding: 4px 6px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+}
+
+.elem-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 99px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.elem-btn::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--el-color);
+  flex-shrink: 0;
+}
+
+.elem-btn:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.elem-btn.active {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+}
+
+.sandbox-actions {
+  display: flex;
+  gap: 6px;
+}
+
+#sandbox-canvas {
+  width: 100%;
+  height: 280px;
+  display: block;
+  background: #0F0F12;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 9px;
+  cursor: crosshair;
+  touch-action: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 /* SAVED WALL DRAWINGS GALLERY (TAPED STICKERS) */
@@ -1683,9 +1797,7 @@ body.boring-mode .marquee-bar,
 body.boring-mode .sticker-widget,
 body.boring-mode .boring-note,
 body.boring-mode .handwritten-callout,
-body.boring-mode .wall-toggle-btn,
-body.boring-mode .wall-drawer,
-body.boring-mode .wall-gallery-section,
+body.boring-mode .creative-corner,
 body.boring-mode .secret-hint,
 body.boring-mode .contrib-wrapper {
   display: none !important;
