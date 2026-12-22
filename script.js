@@ -58,7 +58,7 @@ const DEFAULT_CONFIG = {
   ],
   archiveTotalCount: 0,
   featuredProjects: [
-       {
+    {
       title: "Btech Health and Social Care Level 2",
       desc: "Health and Social Care Level college course, starter course leading into doing the T Level in Health and Medicine",
       metric: "Placement completed in a Dementia Care Home, allowing me to better understand the needs for those living with dementia to partake in events.",
