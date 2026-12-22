@@ -155,12 +155,22 @@
               <button class="swatch" data-color="#2563EB" style="background:#2563EB;" aria-label="Blue ink"></button>
               <button class="swatch" data-color="#F59E0B" style="background:#F59E0B;" aria-label="Amber ink"></button>
             </div>
-            <div style="display:flex; gap:6px;">
+            <div class="wall-actions">
+              <input type="text" id="wall-author-input" class="wall-author-input" placeholder="your name (optional)" maxlength="24" />
+              <button class="wall-action-btn wall-stick-btn" id="wall-stick-btn">stick to wall 📌</button>
               <button class="wall-action-btn" id="wall-clear-btn">clear</button>
               <button class="wall-action-btn" id="wall-save-btn">save png</button>
             </div>
           </div>
           <canvas id="graffiti-canvas" width="660" height="220"></canvas>
+        </div>
+
+        <!-- SAVED WALL DRAWINGS GALLERY -->
+        <div class="wall-gallery-section" id="wall-gallery-section" style="display:none;">
+          <div class="wall-gallery-header">
+            <span>pinned to the wall (<span id="wall-gallery-count">0</span>)</span>
+          </div>
+          <div class="wall-gallery-grid" id="wall-gallery-grid"></div>
         </div>
       </div>
 
@@ -187,7 +197,7 @@
   <div class="toast" id="toast"></div>
 
   <!-- MAKE IT YOUR OWN FLOATING BUTTON -->
-  <button class="customizer-fab" id="open-customizer-btn">🔒 Portfolio Settings</button>
+  <button class="customizer-fab" id="open-customizer-btn">🔒 Make It Your Own</button>
 
   <!-- PASSWORD-PROTECTED CUSTOMIZER DRAWER -->
   <aside class="customizer-panel" id="customizer-panel" aria-label="Portfolio Customizer">

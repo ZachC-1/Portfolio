@@ -1,12 +1,13 @@
 /**
  * ============================================================
- * 1. HASHED OWNER GATE & SESSION-ONLY CLOUD KEY (JSONBIN.IO)
+ * 1. HASHED OWNER GATE & CLOUD ENDPOINTS (JSONBIN + CF WORKER)
  * ============================================================
  */
 // SHA-256 hash of your admin password (default below = "admin123")
 const ADMIN_PASSWORD_HASH = "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9";
 const JSONBIN_BIN_ID = "6b28591d26847e55ce6722a5";
 const JSONBIN_URL = `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`;
+const WALL_PROXY_URL = "https://portfolio-wall-proxy.zack-c1.workers.dev";
 
 async function sha256Hex(text) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -80,7 +81,8 @@ const DEFAULT_CONFIG = {
   ],
   funFact: "I'm completely safeguarding qualified at just 17",
   testimonials: [],
-  scrapbook: []
+  scrapbook: [],
+  wallDrawings: []
 };
 
 // State
@@ -89,6 +91,7 @@ if (!Array.isArray(config.contributions) || config.contributions.length !== 196)
   config.contributions = generateSeedContributions();
 }
 if (!Array.isArray(config.contributionDetails)) config.contributionDetails = [];
+if (!Array.isArray(config.wallDrawings)) config.wallDrawings = [];
 if (config.githubUsername === undefined) config.githubUsername = "ZachC-1";
 if (config.autoSyncGithub === undefined) config.autoSyncGithub = true;
 if (config.currentlyStatus === undefined) config.currentlyStatus = "coding & studying";
@@ -106,6 +109,14 @@ const commitFilesCache = {};
 
 const $ = (id) => document.getElementById(id);
 
+function escapeHTML(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 function saveConfig() {
   localStorage.setItem("custom_portfolio_cfg", JSON.stringify(config));
   renderPortfolio();
@@ -118,6 +129,54 @@ function showToast(msg) {
   toast.classList.add("show");
   clearTimeout(toast._timer);
   toast._timer = setTimeout(() => toast.classList.remove("show"), 2600);
+}
+
+// ============================================================
+// CLOUDFLARE WORKER WALL GALLERY SYNC (NO API KEYS IN FRONTEND)
+// ============================================================
+async function loadWallDrawings() {
+  if (!WALL_PROXY_URL) return;
+  try {
+    const res = await fetch(WALL_PROXY_URL);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (Array.isArray(data.wallDrawings)) {
+      config.wallDrawings = data.wallDrawings;
+      localStorage.setItem("custom_portfolio_cfg", JSON.stringify(config));
+      renderWallGallery();
+    }
+  } catch (err) {
+    console.warn("Could not load global wall drawings:", err);
+  }
+}
+
+async function syncWallDrawings() {
+  if (!WALL_PROXY_URL) return false;
+  try {
+    const latest = config.wallDrawings[0];
+    if (!latest) return false;
+
+    const res = await fetch(WALL_PROXY_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        image: latest.image,
+        author: latest.author
+      })
+    });
+    if (!res.ok) throw new Error("Wall proxy upload failed");
+
+    const data = await res.json();
+    if (Array.isArray(data.wallDrawings)) {
+      config.wallDrawings = data.wallDrawings;
+      localStorage.setItem("custom_portfolio_cfg", JSON.stringify(config));
+      renderWallGallery();
+    }
+    return true;
+  } catch (err) {
+    console.warn("Wall sync error:", err);
+    return false;
+  }
 }
 
 // ============================================================
@@ -191,14 +250,14 @@ function updateCurrentlyPill() {
   if (!pill) return;
 
   if (discordLiveState) {
-    pill.innerHTML = `<span class="discord-dot" data-status="${discordLiveState.status}"></span><span class="currently-prefix">${discordLiveState.prefix}</span> <span>${discordLiveState.text}</span>`;
+    pill.innerHTML = `<span class="discord-dot" data-status="${discordLiveState.status}"></span><span class="currently-prefix">${escapeHTML(discordLiveState.prefix)}</span> <span>${escapeHTML(discordLiveState.text)}</span>`;
     pill.style.display = "inline-flex";
     return;
   }
 
   const fallback = (config.currentlyStatus || "").trim();
   if (fallback) {
-    pill.innerHTML = `<span class="currently-prefix">currently:</span> <span id="currently-display">${fallback}</span>`;
+    pill.innerHTML = `<span class="currently-prefix">currently:</span> <span id="currently-display">${escapeHTML(fallback)}</span>`;
     pill.style.display = "inline-flex";
   } else {
     pill.style.display = "none";
@@ -339,7 +398,7 @@ async function openContributionModal(info) {
     const filesList = r.files.length > 0
       ? r.files.map(f => `
           <div style="font-family:'JetBrains Mono',monospace; font-size:12px; padding:2px 0 2px 10px;">
-            📄 <strong>${f.filename}</strong>
+            📄 <strong>${escapeHTML(f.filename)}</strong>
             <span style="color:#16A34A;">+${f.additions}</span>
             <span style="color:#EF4444;">-${f.deletions}</span>
           </div>
@@ -348,7 +407,7 @@ async function openContributionModal(info) {
 
     return `
       <div style="margin-top:12px; text-align:left;">
-        <div style="font-weight:700; font-size:13px;">[${r.repoName}] ${r.message}</div>
+        <div style="font-weight:700; font-size:13px;">[${escapeHTML(r.repoName)}] ${escapeHTML(r.message)}</div>
         ${filesList}
       </div>
     `;
@@ -367,12 +426,16 @@ async function loadGlobalConfig() {
       if (res.ok) {
         const remoteData = await res.json();
         if (remoteData && remoteData.name) {
+          const preservedDrawings = Array.isArray(config.wallDrawings) ? config.wallDrawings : [];
           config = { ...structuredClone(DEFAULT_CONFIG), ...remoteData };
           if (!Array.isArray(config.contributions) || config.contributions.length !== 196) {
             config.contributions = generateSeedContributions();
           }
           if (!Array.isArray(config.contributionDetails)) {
             config.contributionDetails = [];
+          }
+          if (!Array.isArray(config.wallDrawings) || config.wallDrawings.length === 0) {
+            config.wallDrawings = preservedDrawings;
           }
           localStorage.setItem("custom_portfolio_cfg", JSON.stringify(config));
         }
@@ -384,6 +447,7 @@ async function loadGlobalConfig() {
 
   renderPortfolio();
   fetchDiscordPresence();
+  loadWallDrawings();
 
   if (config.autoSyncGithub && config.githubUsername) {
     await fetchGithubContributions(config.githubUsername);
@@ -410,6 +474,9 @@ async function publishGlobalConfig() {
     ? { "X-Master-Key": sessionKey }
     : { "X-Access-Key": sessionKey };
 
+  // Exclude wallDrawings from main profile bin since Worker manages the dedicated wall bin
+  const { wallDrawings, ...profilePayload } = config;
+
   try {
     const res = await fetch(JSONBIN_URL, {
       method: "PUT",
@@ -417,7 +484,7 @@ async function publishGlobalConfig() {
         "Content-Type": "application/json",
         ...authHeader
       },
-      body: JSON.stringify(config)
+      body: JSON.stringify(profilePayload)
     });
     if (!res.ok) throw new Error("Publish failed");
     showToast("Published globally! Everyone sees your changes 🌐");
@@ -431,8 +498,35 @@ async function publishGlobalConfig() {
 }
 
 // ============================================================
-// RENDER PUBLIC PORTFOLIO
+// RENDER PUBLIC PORTFOLIO & SAVED WALL GALLERY
 // ============================================================
+function renderWallGallery() {
+  const section = $("wall-gallery-section");
+  const grid = $("wall-gallery-grid");
+  const countEl = $("wall-gallery-count");
+  if (!section || !grid) return;
+
+  const drawings = Array.isArray(config.wallDrawings) ? config.wallDrawings : [];
+  if (drawings.length === 0) {
+    section.style.display = "none";
+    return;
+  }
+
+  section.style.display = "block";
+  countEl.textContent = drawings.length;
+
+  grid.innerHTML = drawings.map((item, idx) => `
+    <div class="wall-sticker-card">
+      ${isUnlocked ? `<button type="button" class="wall-sticker-del" data-wall-del="${idx}" title="Remove drawing">✕</button>` : ""}
+      <img class="wall-sticker-img" src="${item.image}" alt="Wall sketch by ${escapeHTML(item.author || "visitor")}" />
+      <div class="wall-sticker-meta">
+        <span>${escapeHTML(item.author || "anon")}</span>
+        <span class="wall-sticker-date">${escapeHTML(item.date || "")}</span>
+      </div>
+    </div>
+  `).join("");
+}
+
 function renderContributionGrid() {
   const grid = $("contrib-grid");
   const cells = Array.isArray(config.contributions) && config.contributions.length === 196
@@ -485,6 +579,7 @@ function renderPortfolio() {
   $("archive-count").textContent = config.archiveTotalCount;
 
   renderContributionGrid();
+  renderWallGallery();
 
   const lastDate = new Date(config.lastUpdated);
   const diffDays = Math.max(0, Math.floor((Date.now() - lastDate.getTime()) / (1000 * 60 * 60 * 24)));
@@ -587,6 +682,7 @@ function updateLockStateUI() {
     $("customizer-lock-view").style.display = "flex";
     $("customizer-editor-view").style.display = "none";
   }
+  renderWallGallery();
 }
 
 function renderContribEditorGrid() {
@@ -749,6 +845,7 @@ const quips = [
 
 ];
 
+
 function pokeSticker() {
   auraPoints += 100;
   let rank = "(npc)";
@@ -782,6 +879,7 @@ function setupDrawingWall() {
   const canvas = $("graffiti-canvas");
   const ctx = canvas.getContext("2d");
   let drawing = false;
+  let hasDrawn = false;
   let strokeColor = "#18181B";
 
   ctx.lineWidth = 3.5;
@@ -800,6 +898,7 @@ function setupDrawingWall() {
 
   function startDraw(e) {
     drawing = true;
+    hasDrawn = true;
     const pos = getPos(e);
     ctx.beginPath();
     ctx.moveTo(pos.x, pos.y);
@@ -831,13 +930,60 @@ function setupDrawingWall() {
     });
   });
 
-  $("wall-clear-btn").addEventListener("click", () => ctx.clearRect(0, 0, canvas.width, canvas.height));
+  $("wall-clear-btn").addEventListener("click", () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    hasDrawn = false;
+  });
+
   $("wall-save-btn").addEventListener("click", () => {
     const link = document.createElement("a");
     link.download = "my-wall-sketch.png";
     link.href = canvas.toDataURL("image/png");
     link.click();
     showToast("Saved sketch as PNG!");
+  });
+
+  // Stick Drawing to Website Gallery & Sync Automatically via Cloudflare Worker
+  $("wall-stick-btn").addEventListener("click", async () => {
+    if (!hasDrawn) {
+      showToast("Draw something on the canvas first!");
+      return;
+    }
+
+    const stickBtn = $("wall-stick-btn");
+    const origText = stickBtn.textContent;
+    stickBtn.textContent = "pinning...";
+    stickBtn.disabled = true;
+
+    const thumb = document.createElement("canvas");
+    thumb.width = 330;
+    thumb.height = 110;
+    thumb.getContext("2d").drawImage(canvas, 0, 0, thumb.width, thumb.height);
+    const dataUrl = thumb.toDataURL("image/png");
+
+    const author = ($("wall-author-input")?.value || "").trim() || "visitor";
+    const today = new Date().toISOString().slice(0, 10);
+
+    if (!Array.isArray(config.wallDrawings)) config.wallDrawings = [];
+    config.wallDrawings.unshift({
+      image: dataUrl,
+      author,
+      date: today
+    });
+
+    if (config.wallDrawings.length > 24) {
+      config.wallDrawings = config.wallDrawings.slice(0, 24);
+    }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    hasDrawn = false;
+    if ($("wall-author-input")) $("wall-author-input").value = "";
+
+    saveConfig();
+    const synced = await syncWallDrawings();
+    stickBtn.textContent = origText;
+    stickBtn.disabled = false;
+    showToast(synced ? "Pinned to the global wall! 🌐📌" : "Pinned locally! 📌");
   });
 }
 
@@ -869,6 +1015,30 @@ function bindEvents() {
   });
 
   $("wall-toggle-btn").addEventListener("click", () => $("wall-drawer").classList.toggle("open"));
+
+  // Delete a pinned wall drawing (when unlocked as owner)
+  $("wall-gallery-grid").addEventListener("click", async (e) => {
+    const delBtn = e.target.closest(".wall-sticker-del");
+    if (!delBtn || !isUnlocked) return;
+    const idx = Number(delBtn.dataset.wallDel);
+    config.wallDrawings.splice(idx, 1);
+    saveConfig();
+
+    const sessionKey = sessionStorage.getItem("portfolio_jsonbin_key") || "";
+    if (WALL_PROXY_URL && sessionKey) {
+      try {
+        await fetch(WALL_PROXY_URL, {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Owner-Key": sessionKey
+          },
+          body: JSON.stringify({ wallDrawings: config.wallDrawings })
+        });
+      } catch {}
+    }
+    showToast("Removed drawing from wall");
+  });
 
   $("contrib-grid").addEventListener("click", (e) => {
     const cell = e.target.closest(".contrib-cell");
@@ -1175,6 +1345,7 @@ function bindEvents() {
     localStorage.removeItem("custom_portfolio_cfg");
     renderPortfolio();
     fetchDiscordPresence();
+    loadWallDrawings();
     await fetchGithubContributions(config.githubUsername);
     renderAllEditors();
     updateClock();
