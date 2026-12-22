@@ -110,6 +110,18 @@
       <div class="archive-drawer" id="archive-drawer"></div>
     </section>
 
+    <!-- QUALIFICATIONS -->
+    <section id="qualifications">
+      <div class="section-header">
+        <h2 class="section-title">qualifications.</h2>
+        <button class="archive-toggle" id="qual-archive-toggle-btn">
+          Archive<sup id="qual-archive-count">0</sup>
+        </button>
+      </div>
+      <div class="project-list" id="featured-qualifications"></div>
+      <div class="archive-drawer" id="qual-archive-drawer"></div>
+    </section>
+
     <!-- WHERE I'VE BEEN -->
     <section id="experience">
       <div class="section-header">
@@ -263,7 +275,7 @@
     <!-- LOCKED PASSWORD VIEW (BROWSER AUTOFILL READY) -->
     <form class="customizer-lock-view" id="customizer-lock-view" method="post" action="#unlock">
       <div class="lock-icon">🔐</div>
-      <p class="lock-desc">Enter your owner password and JSONBin Access Key to unlock full portfolio editing (GitHub sync, Discord status, projects, socials, and theme).</p>
+      <p class="lock-desc">Enter your owner password and JSONBin Access Key to unlock full portfolio editing (GitHub sync, Discord status, projects, qualifications, socials, and theme).</p>
       <div class="field-group">
         <label for="owner-password-input">Owner Password</label>
         <input type="text" id="owner-password-input" name="username" class="masked-secret" placeholder="Enter password..." autocomplete="username" required />
@@ -284,6 +296,7 @@
         <button type="button" class="editor-tab" data-tab="tab-contribs">GitHub</button>
         <button type="button" class="editor-tab" data-tab="tab-socials">Socials</button>
         <button type="button" class="editor-tab" data-tab="tab-projects">Projects</button>
+        <button type="button" class="editor-tab" data-tab="tab-qualifications">Quals</button>
         <button type="button" class="editor-tab" data-tab="tab-experience">Career</button>
         <button type="button" class="editor-tab" data-tab="tab-more">More</button>
       </div>
@@ -394,7 +407,26 @@
         <div id="archive-editor-list" class="repeater-list"></div>
       </div>
 
-      <!-- TAB 5: CAREER TIMELINE -->
+      <!-- TAB 5: QUALIFICATIONS -->
+      <div class="tab-pane" id="tab-qualifications">
+        <div class="pane-header">
+          <span>Featured Qualifications</span>
+          <button type="button" class="wall-action-btn" id="add-qual-btn">+ Add Qualification</button>
+        </div>
+        <div id="quals-editor-list" class="repeater-list"></div>
+
+        <div class="pane-header" style="margin-top:14px;">
+          <span>Archived Qualifications</span>
+          <button type="button" class="wall-action-btn" id="add-qual-archive-btn">+ Add Archive</button>
+        </div>
+        <div class="field-group">
+          <label for="cfg-qual-archive-count">Archive Badge Number</label>
+          <input type="number" id="cfg-qual-archive-count" />
+        </div>
+        <div id="qual-archive-editor-list" class="repeater-list"></div>
+      </div>
+
+      <!-- TAB 6: CAREER TIMELINE -->
       <div class="tab-pane" id="tab-experience">
         <div class="pane-header">
           <span>Where I've Been</span>
@@ -403,7 +435,7 @@
         <div id="exp-editor-list" class="repeater-list"></div>
       </div>
 
-      <!-- TAB 6: TESTIMONIALS & SCRAPBOOK -->
+      <!-- TAB 7: TESTIMONIALS & SCRAPBOOK -->
       <div class="tab-pane" id="tab-more">
         <div class="pane-header">
           <span>Kind Words</span>

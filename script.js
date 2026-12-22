@@ -71,10 +71,27 @@ const DEFAULT_CONFIG = {
       metric: "Built using html, css and javascript, using the api to fetch the data and display it in a user friendly way, this was built as a demo for a family member to present for their company.",
       year: "2026",
       url: "https://github.com/ZachC-1/government-tariff-tracker"
-
     }
   ],
   archivedProjects: [],
+  qualArchiveTotalCount: 0,
+  featuredQualifications: [
+    {
+      title: "BTEC Level 2 in Health and Social Care",
+      desc: "Suffolk New College — foundation qualification leading into the T Level in Health and Medicine.",
+      metric: "Dementia Care Home placement completed",
+      year: "2026",
+      url: "https://www.suffolk.ac.uk/"
+    },
+    {
+      title: "Safeguarding Qualified",
+      desc: "Certified in safeguarding children and vulnerable adults across care and educational environments.",
+      metric: "Qualified at age 17",
+      year: "2026",
+      url: ""
+    }
+  ],
+  archivedQualifications: [],
   experience: [
     {
       period: "2024 - 2026",
@@ -100,6 +117,11 @@ if (!Array.isArray(config.contributions) || config.contributions.length !== 196)
 }
 if (!Array.isArray(config.contributionDetails)) config.contributionDetails = [];
 if (!Array.isArray(config.wallDrawings)) config.wallDrawings = [];
+if (!Array.isArray(config.featuredQualifications)) {
+  config.featuredQualifications = structuredClone(DEFAULT_CONFIG.featuredQualifications);
+}
+if (!Array.isArray(config.archivedQualifications)) config.archivedQualifications = [];
+if (config.qualArchiveTotalCount === undefined) config.qualArchiveTotalCount = 0;
 if (config.githubUsername === undefined) config.githubUsername = "ZachC-1";
 if (config.autoSyncGithub === undefined) config.autoSyncGithub = true;
 if (config.currentlyStatus === undefined) config.currentlyStatus = "coding & studying";
@@ -444,6 +466,15 @@ async function loadGlobalConfig() {
           if (!Array.isArray(config.contributionDetails)) {
             config.contributionDetails = [];
           }
+          if (!Array.isArray(config.featuredQualifications)) {
+            config.featuredQualifications = structuredClone(DEFAULT_CONFIG.featuredQualifications);
+          }
+          if (!Array.isArray(config.archivedQualifications)) {
+            config.archivedQualifications = [];
+          }
+          if (config.qualArchiveTotalCount === undefined) {
+            config.qualArchiveTotalCount = 0;
+          }
           localStorage.setItem("custom_portfolio_cfg", JSON.stringify(config));
         }
       }
@@ -600,6 +631,7 @@ function renderPortfolio() {
   $("footer-last-updated").textContent = config.lastUpdated;
   $("fun-fact").textContent = config.funFact;
   $("archive-count").textContent = config.archiveTotalCount;
+  if ($("qual-archive-count")) $("qual-archive-count").textContent = config.qualArchiveTotalCount;
 
   renderContributionGrid();
   renderWallGallery();
@@ -631,6 +663,32 @@ function renderPortfolio() {
       ${p.metric ? `<div class="project-metric">${p.metric}</div>` : ""}
     </a>
   `).join("");
+
+  if ($("featured-qualifications")) {
+    $("featured-qualifications").innerHTML = config.featuredQualifications.map(q => `
+      <a href="${q.url || '#'}" ${q.url ? 'target="_blank" rel="noopener"' : ''} class="project-card">
+        <div class="project-top">
+          <span class="project-title">${q.title}</span>
+          <span class="project-meta"><span>${q.year}</span>${q.url ? '<span class="project-open">verify ↗</span>' : ''}</span>
+        </div>
+        <div class="project-desc">${q.desc}</div>
+        ${q.metric ? `<div class="project-metric">${q.metric}</div>` : ""}
+      </a>
+    `).join("");
+  }
+
+  if ($("qual-archive-drawer")) {
+    $("qual-archive-drawer").innerHTML = config.archivedQualifications.map(q => `
+      <a href="${q.url || '#'}" ${q.url ? 'target="_blank" rel="noopener"' : ''} class="project-card">
+        <div class="project-top">
+          <span class="project-title">${q.title}</span>
+          <span class="project-meta"><span>${q.year}</span>${q.url ? '<span class="project-open">verify ↗</span>' : ''}</span>
+        </div>
+        <div class="project-desc">${q.desc}</div>
+        ${q.metric ? `<div class="project-metric">${q.metric}</div>` : ""}
+      </a>
+    `).join("");
+  }
 
   $("timeline-list").innerHTML = config.experience.map(item => `
     <li class="timeline-item">
@@ -733,6 +791,7 @@ function renderAllEditors() {
   $("cfg-bio").value = config.bioHTML;
   $("cfg-fact").value = config.funFact;
   $("cfg-archive-count").value = config.archiveTotalCount;
+  if ($("cfg-qual-archive-count")) $("cfg-qual-archive-count").value = config.qualArchiveTotalCount;
 
   renderContribEditorGrid();
 
@@ -778,6 +837,42 @@ function renderAllEditors() {
       </div>
     </div>
   `).join("");
+
+  if ($("quals-editor-list")) {
+    $("quals-editor-list").innerHTML = config.featuredQualifications.map((q, i) => `
+      <div class="repeater-card">
+        <div class="repeater-card-top">
+          <span>Qualification #${i + 1}</span>
+          <button type="button" class="delete-item-btn" data-del-type="featuredQualifications" data-del-idx="${i}">Remove</button>
+        </div>
+        <input type="text" placeholder="Qualification Title" value="${q.title}" data-arr="featuredQualifications" data-idx="${i}" data-key="title" />
+        <input type="text" placeholder="Awarding Body / Description" value="${q.desc}" data-arr="featuredQualifications" data-idx="${i}" data-key="desc" />
+        <input type="text" placeholder="Grade / Credential Details" value="${q.metric}" data-arr="featuredQualifications" data-idx="${i}" data-key="metric" />
+        <div style="display:grid; grid-template-columns:80px 1fr; gap:6px;">
+          <input type="text" placeholder="Year" value="${q.year}" data-arr="featuredQualifications" data-idx="${i}" data-key="year" />
+          <input type="url" placeholder="Certificate / Course URL (optional)" value="${q.url}" data-arr="featuredQualifications" data-idx="${i}" data-key="url" />
+        </div>
+      </div>
+    `).join("");
+  }
+
+  if ($("qual-archive-editor-list")) {
+    $("qual-archive-editor-list").innerHTML = config.archivedQualifications.map((q, i) => `
+      <div class="repeater-card">
+        <div class="repeater-card-top">
+          <span>Archived Qual #${i + 1}</span>
+          <button type="button" class="delete-item-btn" data-del-type="archivedQualifications" data-del-idx="${i}">Remove</button>
+        </div>
+        <input type="text" placeholder="Qualification Title" value="${q.title}" data-arr="archivedQualifications" data-idx="${i}" data-key="title" />
+        <input type="text" placeholder="Awarding Body / Description" value="${q.desc}" data-arr="archivedQualifications" data-idx="${i}" data-key="desc" />
+        <input type="text" placeholder="Grade / Credential Details" value="${q.metric}" data-arr="archivedQualifications" data-idx="${i}" data-key="metric" />
+        <div style="display:grid; grid-template-columns:80px 1fr; gap:6px;">
+          <input type="text" placeholder="Year" value="${q.year}" data-arr="archivedQualifications" data-idx="${i}" data-key="year" />
+          <input type="url" placeholder="URL (optional)" value="${q.url}" data-arr="archivedQualifications" data-idx="${i}" data-key="url" />
+        </div>
+      </div>
+    `).join("");
+  }
 
   $("exp-editor-list").innerHTML = config.experience.map((e, i) => `
     <div class="repeater-card">
@@ -1352,6 +1447,7 @@ function bindEvents() {
   });
 
   $("archive-toggle-btn").addEventListener("click", () => $("archive-drawer").classList.toggle("open"));
+  $("qual-archive-toggle-btn")?.addEventListener("click", () => $("qual-archive-drawer").classList.toggle("open"));
 
   $("copy-email-btn").addEventListener("click", () => {
     navigator.clipboard.writeText(config.email);
@@ -1602,14 +1698,17 @@ function bindEvents() {
     ["cfg-accent", "accentColor"],
     ["cfg-bio", "bioHTML"],
     ["cfg-fact", "funFact"],
-    ["cfg-archive-count", "archiveTotalCount"]
+    ["cfg-archive-count", "archiveTotalCount"],
+    ["cfg-qual-archive-count", "qualArchiveTotalCount"]
   ];
 
   profileFields.forEach(([elId, key]) => {
     if (!$(elId)) return;
     $(elId).addEventListener("input", (e) => {
       if (!isUnlocked) return;
-      config[key] = key === "archiveTotalCount" ? Number(e.target.value) : e.target.value;
+      config[key] = (key === "archiveTotalCount" || key === "qualArchiveTotalCount")
+        ? Number(e.target.value)
+        : e.target.value;
       saveConfig();
     });
   });
@@ -1651,6 +1750,32 @@ function bindEvents() {
       metric: "",
       year: "2025",
       url: "https://github.com/ZachC-1"
+    });
+    saveConfig();
+    renderAllEditors();
+  });
+
+  $("add-qual-btn")?.addEventListener("click", () => {
+    if (!isUnlocked) return;
+    config.featuredQualifications.push({
+      title: "New Qualification",
+      desc: "Awarding body / institution",
+      metric: "Grade: Distinction",
+      year: "2026",
+      url: ""
+    });
+    saveConfig();
+    renderAllEditors();
+  });
+
+  $("add-qual-archive-btn")?.addEventListener("click", () => {
+    if (!isUnlocked) return;
+    config.archivedQualifications.push({
+      title: "Archived Qualification",
+      desc: "Earlier certificate or course",
+      metric: "",
+      year: "2025",
+      url: ""
     });
     saveConfig();
     renderAllEditors();
