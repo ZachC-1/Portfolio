@@ -58,12 +58,20 @@ const DEFAULT_CONFIG = {
   ],
   archiveTotalCount: 0,
   featuredProjects: [
-    {
+       {
       title: "Btech Health and Social Care Level 2",
       desc: "Health and Social Care Level college course, starter course leading into doing the T Level in Health and Medicine",
       metric: "Placement completed in a Dementia Care Home, allowing me to better understand the needs for those living with dementia to partake in events.",
       year: "2026",
       url: "https://www.suffolk.ac.uk/"
+    },
+    {
+      title: "Government Tarrif Tracker Web App",
+      desc: "Web app built for tracking the quota usage on the UK Government Tarrif Tracker API, allowing users to see how much quota is left.",
+      metric: "Built using html, css and javascript, using the api to fetch the data and display it in a user friendly way, this was built as a demo for a family member to present for their company.",
+      year: "2026",
+      url: "https://github.com/ZachC-1/government-tariff-tracker"
+
     }
   ],
   archivedProjects: [],
